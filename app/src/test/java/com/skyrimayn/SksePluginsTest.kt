@@ -34,6 +34,13 @@ class SksePluginsTest {
         assertEquals(emptyList<String>(), SksePlugins.oldBuilds(g))
     }
 
+    /** A plugin that exports SKSEPlugin_Version as well as the old entry points is current, even if its data is unreadable. */
+    @Test fun pluginWithVersionExport_isNotOld_evenWithoutReadableData() {
+        val both = setOf("SKSEPlugin_Version", "SKSEPlugin_Query", "SKSEPlugin_Load")
+        assertFalse(SksePlugins.isOldBuild(SksePlugins.Info(both, null), "Both.dll"))
+        assertTrue(SksePlugins.isOldBuild(SksePlugins.Info(both - "SKSEPlugin_Version", null), "Old.dll"))
+    }
+
     /** Our plugin rewritten to look like a Skyrim 1.5.97 build: SKSEPlugin_Query instead of SKSEPlugin_Version. */
     private fun oldSe(): File {
         val b = ours.readBytes()
