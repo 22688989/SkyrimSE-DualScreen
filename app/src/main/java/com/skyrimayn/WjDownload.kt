@@ -7,6 +7,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
+/** Keeps all downloads together below [limit] bytes a second (0: no limit). */
+internal class WjPace(private val sleep: (Long) -> Unit = { Thread.sleep(it) }, private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val limit: () -> Long) {
+    private var free = 0L
+    fun took(bytes: Int) {
+        val l = limit(); if (l <= 0) return
+        val wait = synchronized(this) { val t = now(); free = maxOf(free, t) + bytes * 1000L / l; free - t }
+        if (wait > 20) sleep(wait)
+    }
+}
+
 /**
  * Fetches a list's archives. A file downloads to "<name>.part" and only gets its name once its hash is right; a .part
  * left by a stop is carried on. Nexus links come from [nexusLink] (Premium members only; null otherwise).
@@ -15,6 +25,8 @@ internal class WjDownload(
     private val nexusLink: (domain: String, mod: Long, file: Long) -> String?,
     private val stopped: () -> Boolean = { false },
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    /** Called with the size of every piece that arrived; waits when that's faster than the player wants. */
+    private val pace: (Int) -> Unit = {},
 ) {
     /** This file has to be downloaded by the player, at [page]. */
     class ByHand(val page: String) : IOException("Has to be downloaded by hand")
@@ -38,6 +50,7 @@ internal class WjDownload(
                     "WabbajackCDN" -> cdn(s.text("Url"), part, onBytes)
                     "GoogleDrive" -> file("https://drive.usercontent.google.com/download?id=${s.text("Id")}&export=download&confirm=t", part, a.size, emptyMap(), onBytes)
                     "MediaFire" -> file(mediaFire(s.text("Url")) ?: throw ByHand(s.text("Url")), part, a.size, emptyMap(), onBytes)
+                    "Bethesda" -> throw Final("Creation Club content: get it in the game first")
                     else -> throw page(a)?.let(::ByHand) ?: Final("Can't be downloaded here (${s.type})")
                 }
                 if (hash != a.hash) { part.delete(); throw if (s.type in WEB) ByHand(page(a)!!) else Wrong() }
@@ -89,7 +102,7 @@ internal class WjDownload(
                     while (true) {
                         if (stopped()) throw WjInstaller.Stopped()
                         val n = s.read(b); if (n < 0) break
-                        f.write(b, 0, n); hash.update(b, 0, n); at += n; onBytes(at)
+                        f.write(b, 0, n); hash.update(b, 0, n); at += n; onBytes(at); pace(n)
                         if (at > size) { f.setLength(0); throw IOException("The site sent a different file") }
                     }
                 }
@@ -119,7 +132,7 @@ internal class WjDownload(
                     try {
                         val b = open("$base/parts/${p["Index"]}").let { c -> try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() } }
                         if (b.size != size || XxHash64.of(b) != want) throw IOException("Part ${p["Index"]} arrived damaged")
-                        f.seek(offset); f.write(b); whole.update(b, 0, size); onBytes(offset + size)
+                        f.seek(offset); f.write(b); whole.update(b, 0, size); onBytes(offset + size); pace(size)
                         break
                     } catch (e: IOException) {
                         if (++tries > 5 || e is WjInstaller.Stopped || "ENOSPC" in e.message.orEmpty() || "EFBIG" in e.message.orEmpty()) throw e

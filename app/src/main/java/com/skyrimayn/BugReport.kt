@@ -85,6 +85,12 @@ object BugReport {
         appendLine()
         LauncherSettings.values.value.toSortedMap().forEach { (k, v) -> appendLine("$k = $v") }
         appendLine()
+        LinkedList.active(ctx.filesDir)?.let { l ->
+            appendLine("Wabbajack list: ${l.name} ${Wabbajack.about(l.source)?.version.orEmpty()}, profile ${l.profile}")
+            runCatching { LinkedList.enabledMods(File(l.profileDir, "modlist.txt").readLines()) }.getOrNull()?.let { m -> appendLine("  ${m.size} mods in use"); m.forEach { appendLine("  $it") } }
+            if (LinkedList.lastMissing.isNotEmpty()) appendLine("  Without a folder: ${LinkedList.lastMissing.joinToString()}")
+            appendLine()
+        }
         appendLine("Mods:")
         ModManager.mods.value.forEach { appendLine("  ${it.name} ${it.version} (Nexus ${it.nexusId})") }
         appendLine("Plugins:")

@@ -21,11 +21,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** Installing a Wabbajack list, with a small list made here. */
-class WjInstallTest {
+open class WjInstallTest {
     @get:Rule val tmp = TemporaryFolder()
-    private lateinit var game: File
-    private lateinit var downloads: File
-    private lateinit var listFile: File
+    protected lateinit var game: File
+    protected lateinit var downloads: File
+    protected lateinit var listFile: File
     private val none = WjExtractor { f, _, _, _ -> throw IOException("no extractor for $f") }
     private val texture = dds(64, 64, 7)
     private val old = ByteArray(5000) { (it * 7).toByte() }
@@ -98,9 +98,9 @@ class WjInstallTest {
         listFile = File(downloads, "list.wabbajack").apply { writeBytes(zip(inline + mapOf("modlist" to json.toByteArray(), "h1" to old.copyOf(2000), "h2" to old.copyOfRange(2000, 5000)))) }
     }
 
-    private fun installer(list: WjList, store: File, stopAfter: Int = Int.MAX_VALUE): WjInstaller {
+    internal fun installer(list: WjList, store: File, stopAfter: Int = Int.MAX_VALUE, paths: WjPaths = WjPaths(list)): WjInstaller {
         var n = 0
-        return WjInstaller(list, store, game, downloads.path, WjUnpack(none), { a -> if (a.isGameFile) File(game, a.gamePath) else File(downloads, a.name) }, { ++n > stopAfter })
+        return WjInstaller(list, store, game, downloads.path, WjUnpack(none), { a -> if (a.isGameFile) File(game, a.gamePath) else File(downloads, a.name) }, { ++n > stopAfter }, paths)
     }
 
     @Test fun readsOnlyWhatTheGameNeeds() {

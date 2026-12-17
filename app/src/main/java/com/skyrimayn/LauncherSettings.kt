@@ -89,10 +89,14 @@ object LauncherSettings {
     /** How the companion's item list is ordered. */
     val itemSort = Choice("item_sort", "Sort items", listOf("Name", "Weight", "Value", "Newest"), "Name")
 
+    /** Wabbajack lists: how many files download at the same time, and how fast all of them together may go. */
+    val listDownloads = Choice("list_downloads", "Files at once", listOf("1", "2", "3", "5", "8"), "3")
+    val listSpeed = Choice("list_speed", "Download speed", listOf("No limit", "2 MB/s", "5 MB/s", "10 MB/s", "25 MB/s"), "No limit")
+
     val language = Choice("language", "Language", I18n.languages.map { it.first }, "English")
 
     val all = listOf(language, resolution, upscaling, quality, fpsCap, fpsCustom, power, translator, companion, heatGuard, hudCompass, hudBars, hudEnemy, haptics, perfHud, frameGen,
-        pauseMenus, menuSounds, mods, achievementPopup, achievementSound, adultMods, itemSort, gyroAim, gyroSensitivity, gameLightDim)
+        pauseMenus, menuSounds, mods, achievementPopup, achievementSound, adultMods, itemSort, gyroAim, gyroSensitivity, gameLightDim, listDownloads, listSpeed)
 
     /** Which parts of the game's HUD to hide, as the plugin's mask (1 compass, 2 bars, 4 enemy health). */
     fun hudMask(): Int = (if (get(hudCompass) == "Hidden") 1 else 0) or (if (get(hudBars) == "Hidden") 2 else 0)

@@ -26,7 +26,7 @@ internal class WjFile(
     val archive: Long = 0, val path: List<String> = emptyList(), val data: String = "", val sourceHash: Long = 0,
     val width: Int = 0, val height: Int = 0, val mips: Int = 0,
 )
-internal class WjBsa(val to: String, val size: Long, val id: String, val version: Int, val flags: Int, val fileFlags: Int, val files: List<Pair<String, Boolean>>)
+internal class WjBsa(val to: String, val size: Long, val id: String, val version: Int, val flags: Int, val fileFlags: Int, val files: List<Pair<String, Boolean>>, val hash: Long = 0)
 internal class WjMerge(val to: String, val hash: Long, val size: Long, val patch: String, val sources: List<String>)
 
 /**
@@ -38,13 +38,23 @@ internal class WjList(val file: File) {
     var name = ""; private set
     var version = ""; private set
     var gameType = ""; private set
+    var author = ""; private set
+    var description = ""; private set
+    var readme = ""; private set
+    var website = ""; private set
+    var community = ""; private set
+    var adult = false; private set
+    /** The Skyrim the list was made with; null when it takes nothing from the game. */
+    var madeFor: String? = null; private set
+    /** Some lists keep Mod Organizer and everything else in a folder of their own ("files/"): it's left off all paths. */
+    private var base = ""
     val archives = HashMap<Long, WjArchive>()
     val files = ArrayList<WjFile>()
     val bsas = ArrayList<WjBsa>()
     val merges = ArrayList<WjMerge>()
     /** Files of the list's own game folder that are the player's own files: checked, never copied. */
     val ownFiles = ArrayList<WjArchive>()
-    /** "Stock Game" or similar; null when the list uses the player's folder. */
+    /** "Stock Game" or similar, which can be a folder in a folder; null when the list uses the player's folder. */
     var stock: String? = null; private set
 
     init {
@@ -53,12 +63,15 @@ internal class WjList(val file: File) {
             val used = HashSet<String>()
             val allBsas = ArrayList<WjBsa>()
             val allMerges = ArrayList<WjMerge>()
+            var atTop = false
+            parse(zip) { d -> d["To"]?.let { norm(it as String) }?.let { if (it.endsWith("/modorganizer.ini") && it.count { c -> c == '/' } == 1) base = it.substringBefore('/') + "/" else if (it == "modorganizer.ini") atTop = true } }
+            if (atTop) base = ""
             parse(zip) { d ->
-                val to = d["To"] as? String ?: return@parse
+                val to = inBase(d["To"] as? String ?: return@parse) ?: return@parse
                 val low = norm(to)
                 when (type(d)) {
                     "InlineFile", "RemappedInlineFile" -> {
-                        if (low == "modorganizer.ini") stock = stockName(zip.text(d["SourceDataID"] as String))
+                        if (low == "modorganizer.ini") stock = stockName(zip.text(d["SourceDataID"] as String), base)
                         if (low.startsWith("profiles/") && low.endsWith("/modlist.txt") && low.count { it == '/' } == 2) {
                             profiles += to
                             LinkedList.enabledMods(zip.text(d["SourceDataID"] as String).lines()).mapTo(used) { it.lowercase() }
@@ -66,18 +79,17 @@ internal class WjList(val file: File) {
                     }
                     "CreateBSA" -> allBsas += bsa(d, to)
                     "MergedPatch" -> allMerges += WjMerge(to, hash(d["Hash"]), long(d["Size"]), d["PatchID"] as String,
-                        (d["Sources"] as List<*>).map { (it as Map<*, *>)["RelativePath"] as String })
+                        (d["Sources"] as List<*>).map { (it as Map<*, *>)["RelativePath"] as String }.map { inBase(it) ?: it })
                 }
             }
             if (profiles.isEmpty() || used.isEmpty()) throw IOException("This list isn't made with Mod Organizer, so it can't be played here")
             val stockLow = stock?.lowercase()
             fun needed(low: String): Boolean {
                 if (low.endsWith(".mohidden")) return false
-                val top = low.substringBefore('/')
-                return when (top) {
+                if (stockLow != null && low.startsWith("$stockLow/")) return low.removePrefix("$stockLow/") !in LinkedList.SKIP_ROOT
+                return when (low.substringBefore('/')) {
                     "modorganizer.ini", "profiles", "overwrite", LinkedList.GAME_FOLDER_FILES -> true
                     "mods" -> low.split('/', limit = 3).let { it.size == 3 && it[1] in used }
-                    stockLow -> low.substringAfter('/') !in LinkedList.SKIP_ROOT
                     else -> false
                 }
             }
@@ -86,7 +98,7 @@ internal class WjList(val file: File) {
             bsas += allBsas.filter { norm(it.to).let { p -> needed(p) || p in extra } }
             val ids = bsas.mapTo(HashSet()) { it.id.lowercase() }
             parse(zip) { d ->
-                val to = d["To"] as? String ?: return@parse
+                val to = inBase(d["To"] as? String ?: return@parse) ?: return@parse
                 val low = norm(to)
                 if (low.split('/').any { it == ".." || it.isEmpty() }) throw IOException("Unsafe path in the list: $to")
                 val wanted = if (low.startsWith("$TEMP/")) low.split('/')[1] in ids else needed(low) || low in extra
@@ -111,11 +123,16 @@ internal class WjList(val file: File) {
                     else -> throw IOException("This list uses something this app doesn't know: ${type(d)}")
                 }
             }
+            madeFor = archives.values.firstOrNull { it.isGameFile && it.source.text("Game").equals("SkyrimSpecialEdition", true) }?.source?.text("GameVersion")?.takeIf { it.isNotEmpty() }
             val need = files.mapTo(HashSet()) { it.archive }
             archives.keys.retainAll(need)
             (need - archives.keys - 0L).firstOrNull()?.let { throw IOException("The list's file is incomplete") }
         }
     }
+
+    /** [to] without the list's own top folder; null for what's outside it. BSA parts are never in it. */
+    private fun inBase(to: String): String? = if (base.isEmpty() || norm(to).startsWith("$TEMP/")) to else if (norm(to).startsWith(base)) to.replace('\\', '/').trim('/').substringAfter('/') else null
+    val baseFolder get() = base.trimEnd('/')
 
     private fun parse(zip: ZipFile, directive: (Map<*, *>) -> Unit) {
         val entry = zip.getEntry("modlist") ?: zip.getEntry("modlist.json") ?: throw IOException("Not a Wabbajack list")
@@ -126,6 +143,12 @@ internal class WjList(val file: File) {
                     "Name" -> name = j.str().orEmpty()
                     "Version" -> version = j.str().orEmpty()
                     "GameType" -> gameType = j.str().orEmpty()
+                    "Author" -> author = j.str().orEmpty()
+                    "Description" -> description = j.str().orEmpty()
+                    "Readme" -> readme = j.str().orEmpty()
+                    "Website" -> website = j.str().orEmpty()
+                    "Community" -> community = j.str().orEmpty()
+                    "IsNSFW" -> adult = j.value().toString() == "true"
                     "Archives" -> j.arr { val a = j.value() as Map<*, *>; archive(a).let { archives.putIfAbsent(it.hash, it) } }
                     "Directives" -> j.arr { directive(j.value() as Map<*, *>) }
                     else -> j.skip()
@@ -138,7 +161,7 @@ internal class WjList(val file: File) {
         val s = d["State"] as Map<*, *>
         if ("BSAState" !in type(s)) return WjBsa(to, 0, d["TempID"] as String, 0, 0, 0, emptyList())   // another game's kind
         return WjBsa(to, long(d["Size"]), d["TempID"] as String, long(s["Version"]).toInt(), long(s["ArchiveFlags"]).toInt(), long(s["FileFlags"]).toInt(),
-            (d["FileStates"] as List<*>).map { it as Map<*, *> }.map { (it["Path"] as String) to (it["FlipCompression"] == "true") })
+            (d["FileStates"] as List<*>).map { it as Map<*, *> }.map { (it["Path"] as String) to (it["FlipCompression"] == "true") }, hash(d["Hash"]))
     }
 
     companion object {
@@ -152,9 +175,31 @@ internal class WjList(val file: File) {
             return WjArchive(hash(a["Hash"]), a["Name"] as? String ?: "", long(a["Size"]), WjSource(type(s).substringBefore('+').removeSuffix("Downloader"), s))
         }
         fun ZipFile.text(id: String) = getInputStream(getEntry(id) ?: throw IOException("The list's file is incomplete")).use { it.readBytes() }.toString(Charsets.UTF_8)
-        fun stockName(ini: String): String? = ini.lines().firstOrNull { it.trimStart().startsWith("gamePath=", true) }?.substringAfter('=')?.trim()
-            ?.takeIf { "MO2_PATH_MAGIC" in it }?.removeSurrounding("@ByteArray(", ")")?.replace('\\', '/')?.trimEnd('/')?.substringAfterLast('/')
-            ?.takeIf { it.isNotEmpty() && "{--" !in it }
+        fun stockName(ini: String, base: String = ""): String? = ini.lines().firstOrNull { it.trimStart().startsWith("gamePath", true) && it.substringBefore('=').trim().equals("gamePath", true) }
+            ?.substringAfter('=')?.trim()?.takeIf { "MO2_PATH_MAGIC" in it }?.removeSurrounding("@ByteArray(", ")")?.substringAfter("||--}")
+            ?.replace('\\', '/')?.split('/')?.filter { it.isNotEmpty() }?.joinToString("/")?.let { if (base.isNotEmpty() && it.startsWith(base, true)) it.substring(base.length) else it }
+            ?.takeIf { it.isNotEmpty() && "{--" !in it && ".." !in it }
+    }
+}
+
+/** Where a list's files go. Keeps one spelling per folder: lists mix "Textures" and "textures", which the app's storage would keep apart. */
+internal class WjPaths(list: WjList) {
+    private val folders = HashMap<String, String>()
+    init {
+        list.files.forEach { add(it.to) }; list.bsas.forEach { add(it.to) }; list.merges.forEach { add(it.to) }
+        list.stock?.let { add("$it/Data/x") }
+    }
+    private fun add(to: String) {
+        val parts = to.replace('\\', '/').trim('/').split('/')
+        if (parts[0].equals(WjList.TEMP, true)) return
+        var low = ""; var real = ""
+        for (p in parts.dropLast(1)) { low += p.lowercase() + "/"; real = folders.getOrPut(low) { real + p + "/" } }
+    }
+    fun dest(store: File, to: String): File {
+        val low = WjList.norm(to)
+        if (low.startsWith(WjList.TEMP + "/")) return File(store, low)
+        val p = to.replace('\\', '/').trim('/')
+        return File(store, folders[low.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }].orEmpty() + p.substringAfterLast('/'))
     }
 }
 
@@ -202,7 +247,7 @@ internal class WjUnpack(private val other: WjExtractor) : WjExtractor {
 internal class WjInstaller(
     private val list: WjList, private val store: File, private val game: File, private val downloads: String,
     private val unpack: WjExtractor, private val source: (WjArchive) -> File?,
-    private val stopped: () -> Boolean = { false }, private val onProgress: (Long, Long, String) -> Unit = { _, _, _ -> },
+    private val stopped: () -> Boolean = { false }, private val paths: WjPaths = WjPaths(list), private val onProgress: (Long, Long, String) -> Unit = { _, _, _ -> },
 ) {
     private val journal = File(store, "wabbajack-progress.txt")
     private val finished = HashSet<String>()
@@ -211,31 +256,17 @@ internal class WjInstaller(
     /** Archives each BSA still waits for. */
     private val waiting = HashMap<WjBsa, HashSet<Long>>()
     private val order: List<Long>
-    /** Folder spellings: lists mix "Textures" and "textures", which the app's storage would keep apart. */
-    private val folders = HashMap<String, String>()
 
     init {
         for (b in list.bsas) waiting[b] = HashSet()
         for ((a, items) in byArchive) for (f in items) bsaFor(f)?.let { waiting.getValue(it) += a }
         // Archives that go into the same BSA together, so its loose files can be removed as early as possible.
         order = (list.bsas.flatMap { waiting.getValue(it) } + byArchive.keys).distinct()
-        list.files.forEach { addFolders(it.to) }; list.bsas.forEach { addFolders(it.to) }; list.merges.forEach { addFolders(it.to) }
-        list.stock?.let { addFolders("$it/Data/x") }
     }
 
     private fun bsaFor(f: WjFile) = WjList.norm(f.to).let { if (it.startsWith(WjList.TEMP + "/")) bsaOf[it.split('/')[1]] else null }
 
-    private fun addFolders(to: String) {
-        val parts = to.replace('\\', '/').trim('/').split('/')
-        var low = ""; var real = ""
-        for (p in parts.dropLast(1)) { low += p.lowercase() + "/"; real = folders.getOrPut(low) { real + p + "/" } }
-    }
-    private fun dest(to: String): File {
-        val low = WjList.norm(to)
-        if (low.startsWith(WjList.TEMP + "/")) return File(store, low)
-        val p = to.replace('\\', '/').trim('/')
-        return File(store, folders[low.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }].orEmpty() + p.substringAfterLast('/'))
-    }
+    private fun dest(to: String) = paths.dest(store, to)
 
     /** Space used at the fullest moment, counting the loose files of archives still being built. */
     fun peakBytes(): Long {
@@ -258,7 +289,8 @@ internal class WjInstaller(
     private val total = byArchive.values.sumOf { l -> l.sumOf { it.size } }
     private val done = AtomicLong()
 
-    fun run(threads: Int = 3) {
+    /** [onInstalled] runs when every file is in place, before the notes needed to carry on are thrown away. */
+    fun run(threads: Int = 3, onInstalled: () -> Unit = {}) {
         store.mkdirs()
         if (journal.isFile) finished += journal.readLines()
         val work = File(store, "wabbajack-work").apply { deleteRecursively(); mkdirs() }
@@ -297,6 +329,7 @@ internal class WjInstaller(
         File(store, "mods").mkdirs()
         list.stock?.let { LinkedList.writeOwnFiles(store, list.ownFiles.map { f -> f.gamePath }) }
         list.stock?.let { dest("$it/Data/x").parentFile?.mkdirs() }   // what marks it as the list's game folder
+        onInstalled()
         journal.delete()
     }
 
@@ -323,6 +356,10 @@ internal class WjInstaller(
                 val win = "Z:" + path.replace('/', '\\')
                 t = t.replace("{--||${tag}_PATH_MAGIC_BACK||--}", win).replace("{--||${tag}_PATH_MAGIC_DOUBLE_BACK||--}", win.replace("\\", "\\\\"))
                     .replace("{--||${tag}_PATH_MAGIC_FORWARD||--}", win.replace('\\', '/'))
+                if (tag == "MO2" && list.baseFolder.isNotEmpty()) for (sep in listOf("\\\\", "\\", "/")) {
+                    val top = if (sep == "/") win.replace('\\', '/') else win.replace("\\", sep)
+                    t = t.replace("$top$sep${list.baseFolder}$sep", "$top$sep", ignoreCase = true)
+                }
             }
             t.toByteArray()
         }

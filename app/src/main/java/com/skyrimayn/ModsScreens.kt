@@ -281,8 +281,11 @@ private fun WabbajackLists(linked: LinkedList.Setup?, choice: ListChoice?, onCho
     val job by Wabbajack.state.collectAsState()
     val stored = remember(linked, idle, job?.phase) { LinkedList.stored(context.filesDir) }
     var deleting by remember { mutableStateOf<File?>(null) }
+    var opened by remember { mutableStateOf<File?>(null) }
+    val updates by Wabbajack.updates.collectAsState()
     val gone = deleting
-    if (gone == null && choice == null && WabbajackGet(onStoredList)) return
+    val one = opened?.takeIf { it in stored }
+    if (gone == null && (one == null || job != null) && choice == null && WabbajackGet(onStoredList)) return
     when {
         gone != null -> {
             EntryRow("DELETE ${gone.name.uppercase()}", "CAN'T BE UNDONE") { deleting = null; ModManager.deleteList(gone) }
@@ -304,10 +307,10 @@ private fun WabbajackLists(linked: LinkedList.Setup?, choice: ListChoice?, onCho
             }
             EntryRow("CANCEL") { onChoice(null) }
         }
+        one != null -> WabbajackList(one, linked?.takeIf { it.source == one }?.profile, onPlay = { onStoredList(one) }, onDelete = { deleting = one }, onBack = { opened = null })
         else -> {
             stored.forEach { s ->
-                if (s == linked?.source) EntryRow("CHANGE PROFILE", linked.profile) { onStoredList(s) } else EntryRow("USE ${s.name.uppercase()}") { onStoredList(s) }
-                EntryRow("DELETE ${s.name.uppercase()}") { deleting = s }
+                EntryRow(s.name.uppercase(), if (s.name in updates) "UPDATE" else if (s == linked?.source) "IN USE" else Wabbajack.about(s)?.version) { opened = s }
             }
             if (linked != null) EntryRow("SWITCH LIST OFF", "BACK TO MY OWN MODS") { ModManager.unlinkList() }
             EntryRow("ADD FROM A FOLDER", "INSTALLED ON A PC", onPickList)

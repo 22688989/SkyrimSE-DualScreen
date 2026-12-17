@@ -88,11 +88,16 @@ object LinkedList {
 
     /**
      * The list's own copy of the game ("Stock Game", "Game Root", ...), if it has one. gamePath is an absolute
-     * path on the PC, so only its last folder name is used, looked up inside the list's folder.
+     * path on the PC, so its end is looked up inside the list's folder: the game can be a folder or two down.
      */
     fun stockGame(source: File): File? {
-        val name = iniValue(source, "gamePath")?.replace('\\', '/')?.trimEnd('/')?.substringAfterLast('/') ?: return null
-        return source.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(name, true) && File(it, "Data").isDirectory }
+        val parts = iniValue(source, "gamePath")?.replace('\\', '/')?.split('/')?.filter { it.isNotEmpty() } ?: return null
+        for (n in minOf(3, parts.size) downTo 1) {
+            var at: File? = source
+            for (p in parts.takeLast(n)) at = at?.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(p, true) }
+            if (at != null && File(at, "Data").isDirectory) return at
+        }
+        return null
     }
 
     /** One value from ModOrganizer.ini. Qt writes byte strings as @ByteArray(...), with backslashes doubled. */
@@ -193,7 +198,7 @@ object LinkedList {
         File(source, "ModOrganizer.ini").takeIf { it.isFile }?.copyTo(File(store, "ModOrganizer.ini"), overwrite = true)
         File(source, "profiles").copyRecursively(File(store, "profiles"), overwrite = true)
         File(store, "mods").mkdirs()
-        stock?.let { File(store, "${it.name}/Data").mkdirs(); writeOwnFiles(store, own) }
+        stock?.let { File(store, "${it.relativeTo(source).path}/Data").mkdirs(); writeOwnFiles(store, own) }
 
         var done = 0L
         for ((from, rel) in plan) {
@@ -211,18 +216,21 @@ object LinkedList {
 
     /**
      * For a list that is installed straight into the app's storage (see Wabbajack): its folder there, kept from an
-     * earlier try at the same [version] and emptied otherwise. Not offered or playable until [finish].
+     * earlier try at the same [version] and emptied otherwise; with [update], a finished older version is also kept, to
+     * be changed into the new one. Not offered or playable until [finish].
      */
-    @Synchronized fun begin(filesDir: File, name: String, version: String): File {
+    @Synchronized fun begin(filesDir: File, name: String, version: String, update: Boolean = false): File {
         val store = File(lists(filesDir), name).apply { parentFile?.mkdirs() }
         val mark = marker(filesDir, name)
-        val carryOn = mark.isFile && mark.readText() == version
+        val keep = keeps(filesDir, name, version) && (update || mark.isFile)
         mark.writeText(version)
         if (active(filesDir)?.source == store) deactivate(filesDir)
-        if (!carryOn) removeTree(store)
+        if (!keep) removeTree(store)
         store.mkdirs()
         return store
     }
+    /** Whether what's stored can be built on: a finished list, or one that stopped halfway to this same [version]. */
+    fun keeps(filesDir: File, name: String, version: String) = marker(filesDir, name).let { !it.isFile || it.readText() == version }
     fun finish(filesDir: File, name: String) { marker(filesDir, name).delete() }
     fun unfinished(filesDir: File, name: String) = marker(filesDir, name).isFile
     fun storeNamed(filesDir: File, name: String) = File(lists(filesDir), name)
@@ -263,6 +271,11 @@ object LinkedList {
 
     // ---------------------------------------------------------------- building
 
+    /** Mods known not to work outside Windows, one lowercased name per line (see ListFixes). They're left out of every list. */
+    private fun offFile(home: File) = File(home, "mods-that-dont-work.txt")
+    fun switchOff(filesDir: File, mods: Collection<String>) { offFile(home(filesDir)).apply { parentFile?.mkdirs() }.writeText(mods.map { it.lowercase() }.sorted().joinToString("\n")) }
+    private fun switchedOff(filesDir: File) = offFile(home(filesDir)).takeIf { it.isFile }?.readLines()?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
     /** Enabled mods the last [build] found no folder for: usually a list that wasn't copied completely. */
     @Volatile var lastMissing: List<String> = emptyList()
         private set
@@ -271,7 +284,7 @@ object LinkedList {
     private fun signature(s: Setup, game: File): String {
         val list = File(s.profileDir, "modlist.txt").readText().hashCode()
         val gameFiles = (game.list().orEmpty().toList() + File(game, "Data").list().orEmpty()).map { it.lowercase() }.sorted().hashCode()
-        return "$FORMAT|${s.source.path}|${s.profile}|${game.path}|$list|$gameFiles"
+        return "$FORMAT|${s.source.path}|${s.profile}|${game.path}|$list|$gameFiles|${offFile(home(s.source.parentFile!!.parentFile!!)).let { if (it.isFile) it.readText().hashCode() else 0 }}"
     }
 
     fun isBuilt(filesDir: File, s: Setup, game: File): Boolean =
@@ -287,7 +300,8 @@ object LinkedList {
         File(game, "SkyrimAYN").mkdirs()
         val modlist = File(s.profileDir, "modlist.txt")
         if (!modlist.isFile) throw IOException("Can't find the list's folder any more: ${s.source}")
-        val names = enabledMods(modlist.readLines())
+        val off = switchedOff(filesDir)
+        val names = enabledMods(modlist.readLines()).filterNot { n -> n.lowercase() in off || n.replace(Regex("^\\[.*?]\\s*"), "").lowercase() in off }
         val folders = File(s.source, "mods").listFiles().orEmpty().filter { it.isDirectory }.associateBy { it.name.lowercase() }
         val missing = names.filter { it.lowercase() !in folders }
         // Every mod missing means the wrong folder. Some missing can be normal (Mod Organizer skips them too), so report it.

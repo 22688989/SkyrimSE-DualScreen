@@ -3,6 +3,8 @@
 ## Fork: Wabbajack lists
 
 - **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > OPTIONS > GET A LIST). Downloads can go to an SD card.
+- Lists can be searched and filtered, installed from a `.wabbajack` file or link, updated, checked and repaired.
+- Compatibility fixes from Jackify are applied to lists.
 - A Mod Organizer folder from a PC can be moved or copied in and played with its own profiles and load order.
 - Includes fixes from catmona's fork: imported load orders are kept, .esl plugins stay with the masters, and helper DLLs aren't switched off.
 - Updates and problem reports use the GitHub project that built the app.

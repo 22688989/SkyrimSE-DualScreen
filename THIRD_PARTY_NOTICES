@@ -549,6 +549,11 @@ The Wabbajack list installer (`app/src/main/java/com/skyrimayn/Wj*.kt`) was writ
 archive code. Lists come from Wabbajack's public gallery. This app isn't made or supported by the Wabbajack team;
 don't ask them, or a list's author, for help with it.
 
+## Jackify
+
+`ListFixes.kt` follows [Jackify](https://github.com/Omni-guides/Jackify) (GPL-3.0) and reads its list of mods that need a fix
+(`manifests/problem_mods.json`). This app isn't made or supported by Jackify's author.
+
 ## Octodiff
 
 The patch format reader follows [Octodiff](https://github.com/OctopusDeploy/Octodiff) by Octopus Deploy (Apache-2.0).

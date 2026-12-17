@@ -574,6 +574,10 @@ object SkyrimEngine {
             runCatching {
                 SkyrimIni.applyLauncherSettings(c.rootDir, gameDir, w, h, LauncherSettings.get(LauncherSettings.quality))
             }.onFailure { Timber.e(it, "SkyrimAYN: couldn't write Skyrim INIs") }
+            if (linked != null) runCatching {
+                ListFixes.makeFolders(context.filesDir, linked, File(c.rootDir, ".wine/drive_c"))
+                ModOverlay.activeDir()?.let { ListFixes.displayTweaks(File(it, "Data"), w, h) }
+            }.onFailure { Timber.e(it, "SkyrimAYN: couldn't apply the list's fixes") }
             runCatching { LoadOrder.writeToPrefix(context, c.rootDir) }
                 .onFailure { Timber.e(it, "SkyrimAYN: couldn't write load order") }
             // The game's own language (#18): Skyrim asks Steam, which the engine always set to English.

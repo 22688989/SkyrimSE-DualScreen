@@ -79,7 +79,15 @@ This fork can download, install and play Wabbajack lists on the device. It isn't
 4. Wait. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
 5. PLAY THIS LIST, choose a profile, then Play, and start a new game.
 
-Once the list works, its folder in `Wabbajack downloads` can be deleted. Keeping it makes updates and repairs much quicker. To update, choose GET A LIST again: the old version stays playable until the new one is fully downloaded.
+Once the list works, its folder in `Wabbajack downloads` can be deleted. Keeping it makes updates and repairs much quicker.
+
+**Finding a list:** GET A LIST can search by name, author, tag or a mod it contains, show only featured lists or those that fit, and shows each list's guide, website, contents and files that can't be downloaded at the moment. FROM A FILE installs a `.wabbajack` file. `wabbajack://` links open in the app.
+
+**An installed list:** open it under OPTIONS to change profile, put its load order back, look for an update, check and repair its files, read crash logs, or delete it. An update downloads and installs only what changed, and keeps saves, changed settings and what mods wrote. The old version stays playable until the new one is fully downloaded.
+
+**From Jackify:** folders some mods can't make under Wine are made for them, mods Jackify marks as not working are left out, and SSE Display Tweaks gets the launcher's resolution.
+
+**Not included:** making lists (Wabbajack's compiler), lists for other games or other Skyrim versions, Mod Organizer and PC tools, buying or downloading Creations, and repairing the game's own files. Steam shortcuts, Proton prefixes and Windows components, which Jackify sets up, are this app's own job already.
 
 **Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it.
 

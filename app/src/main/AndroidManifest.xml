@@ -193,6 +193,19 @@
                 <data android:scheme="nxm" />
             </intent-filter>
         </activity>
+        <!-- "Install" on Wabbajack's website. -->
+        <activity
+            android:name="com.skyrimayn.WabbajackLinkActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="wabbajack" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="com.skyrimayn.MainActivity"
             android:exported="true"
