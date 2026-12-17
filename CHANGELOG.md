@@ -1,5 +1,12 @@
 # Changelog
 
+## Fork: Wabbajack lists
+
+- **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > OPTIONS > GET A LIST). Downloads can go to an SD card.
+- A Mod Organizer folder from a PC can be moved or copied in and played with its own profiles and load order.
+- Includes fixes from catmona's fork: imported load orders are kept, .esl plugins stay with the masters, and helper DLLs aren't switched off.
+- Updates and problem reports use the GitHub project that built the app.
+
 ## 1.1.0
 
 - **No PC needed: download Skyrim from Steam in the app.** At the "Your game" step, tap DOWNLOAD FROM STEAM, pick the Thor's storage or the SD card, and sign in to Steam. Skyrim Special Edition downloads from your own account (with the Anniversary Upgrade if you own it) into a `SkyrimSE-DualScreen` folder, so reinstalling the app doesn't mean downloading it again. It carries on if you leave the app, can be paused and resumed, and checks for space before it starts.

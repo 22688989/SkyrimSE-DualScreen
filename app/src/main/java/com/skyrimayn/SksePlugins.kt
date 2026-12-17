@@ -46,13 +46,14 @@ object SksePlugins {
      * Hides these plugins from SKSE for one launch (it only loads *.dll). Engine Fixes 7.0.20's AE build passes
      * SKSE's own checks and quits Skyrim at start, with or without its preloader; switched off, Skyrim starts.
      * Undone by [restore] before anything else looks at the mods (next launch, installs, uninstalls), so the
-     * mod list's files stay where it expects them.
+     * mod list's files stay where it expects them. [links]: a linked list's plugins are links in a real folder, so
+     * renaming one changes nothing in the list itself.
      */
-    fun switchOff(gameDir: File, names: List<String>) {
+    fun switchOff(gameDir: File, names: List<String>, links: Boolean = false) {
         val dir = ModOverlay.Paths(gameDir)["Data/SKSE/Plugins"]
         names.forEach { n ->
             val f = File(dir, n)
-            if (f.isFile && !java.nio.file.Files.isSymbolicLink(f.toPath())) f.renameTo(File(dir, n + OFF))
+            if (f.isFile && (links || !java.nio.file.Files.isSymbolicLink(f.toPath()))) f.renameTo(File(dir, n + OFF))
         }
     }
 

@@ -1,0 +1,62 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [wabbajack-linked-lists]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Every build must be signed with the same key, or Android makes you uninstall (and lose your lists) to update.
+      - name: Signing key
+        id: key
+        env:
+          FORK_KEYSTORE: ${{ secrets.FORK_KEYSTORE }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$FORK_KEYSTORE" ]; then
+            echo "$FORK_KEYSTORE" | base64 -di > "$HOME/.android/debug.keystore"
+            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No FORK_KEYSTORE secret: this run only checks that everything builds and offers no APK."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install the Android SDK parts the project asks for
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.3.13750724" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Build
+        run: |
+          ./gradlew :app:assembleModernRelease --console=plain
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs app/build/outputs/apk/modern/release/*.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.ready == 'true'
+        with:
+          name: SkyrimSE-DualScreen-wabbajack
+          path: app/build/outputs/apk/modern/release/*.apk
+          if-no-files-found: error
+      - name: Test
+        run: >
+          ./gradlew :app:testModernDebugUnitTest --console=plain
+          --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.WjInstallTest' --tests 'com.skyrimayn.WjDownloadTest'
+          --tests 'com.skyrimayn.LoadOrder*' --tests 'com.skyrimayn.SksePluginsTest'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: app/build/reports/tests
+          if-no-files-found: ignore

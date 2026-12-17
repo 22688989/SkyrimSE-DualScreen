@@ -21,11 +21,11 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Updates from GitHub Releases: checks the latest release once a day, and on request downloads its
- * APK and hands it to Android's installer. Set [REPO] to the project's GitHub "owner/name".
+ * APK and hands it to Android's installer. [REPO] is the GitHub project that built this app.
  */
 object Updater {
     /** GitHub repository that publishes SkyrimSE-DualScreen releases (tag "v1.2.3", one .apk asset). */
-    const val REPO = "plus-cloud/SkyrimSE-DualScreen"
+    val REPO: String get() = app.gamenative.BuildConfig.REPO
 
     val currentVersion: String get() = app.gamenative.BuildConfig.VERSION_NAME
 

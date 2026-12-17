@@ -653,16 +653,17 @@ private fun FreeConfirmPanel(c: ModManager.FreeConfirm) {
                             override fun onPageFinished(view: WebView, url: String) {
                                 val login = isNexusLogin(url)
                                 // Logged in again: Nexus may land on its home page, so go back to the file.
-                                if (needsLogin && !login && "file_id=" !in url) { needsLogin = false; view.loadUrl(NexusApi.freeDownloadPage(c.mod.modId, c.file.fileId)); return }
+                                if (needsLogin && !login && "file_id=" !in url) { needsLogin = false; view.loadUrl(NexusApi.freeDownloadPage(c.mod.modId, c.file.fileId, c.domain)); return }
                                 needsLogin = login
                                 view.evaluateJavascript("""(function(){var b=document.getElementById('slowDownloadButton')||Array.from(document.querySelectorAll('button,a')).find(function(e){return /slow download/i.test(e.textContent)});if(b){b.scrollIntoView({block:'center'});}})()""", null)
                             }
                         }
                         setDownloadListener { url, ua, cd, mime, _ ->
+                            if (Wabbajack.take(c.mod.modId.toLong(), c.file.fileId.toLong()) { url }) return@setDownloadListener
                             ModManager.cancelFreeConfirm()
                             ModManager.download(url, cd, mime, CookieManager.getInstance().getCookie(url), ua, fileName = c.file.fileName)
                         }
-                        loadUrl(NexusApi.freeDownloadPage(c.mod.modId, c.file.fileId))
+                        loadUrl(NexusApi.freeDownloadPage(c.mod.modId, c.file.fileId, c.domain))
                     }
                 },
                 onRelease = { it.destroy() },

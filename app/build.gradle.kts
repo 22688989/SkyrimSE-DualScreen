@@ -68,6 +68,9 @@ android {
         versionCode = 118
         versionName = "1.1.0"
 
+        // Updates and problem reports go to the GitHub project that built the app, so a fork's never reach the original.
+        buildConfigField("String", "REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "Plus-Cloud/SkyrimSE-DualScreen"}\"")
+
         buildConfigField("boolean", "GOLD", "false")
         fun secret(name: String) =
             project.findProperty(name) as String? ?: System.getenv(name) ?: ""

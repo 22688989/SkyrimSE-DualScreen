@@ -69,6 +69,26 @@ After you've signed in to Steam once, you can also play offline. The app checks 
 - **Something wrong?** **Report a Problem** (launcher or ⚙) saves a log bundle to `Download/` and opens a pre-filled GitHub issue to attach it to. Passwords and sign-ins are stripped from the logs.
 - **Mods:** Skyrim's own menu only lists Creations. Your mods are in the launcher's Mod Manager, and in ⚙ › "Mods loaded by the game".
 
+## Wabbajack lists (this fork, experimental)
+
+This fork can download, install and play Wabbajack lists on the device. It isn't Wabbajack or Jackify (both are PC programs) but reads the same `.wabbajack` files. Mod Organizer isn't run.
+
+1. Sign in to Nexus Mods (GET MODS). Nexus Premium downloads by itself. Without it, Nexus asks for a press of SLOW DOWNLOAD for every file.
+2. Mod Manager > OPTIONS > GET A LIST. The list must be made for Skyrim 1.7.104; the app checks. Your Skyrim folder must be unmodded and have the content the list needs, often the Anniversary Edition.
+3. Choose where the downloads go: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else.
+4. Wait. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
+5. PLAY THIS LIST, choose a profile, then Play, and start a new game.
+
+Once the list works, its folder in `Wabbajack downloads` can be deleted. Keeping it makes updates and repairs much quicker. To update, choose GET A LIST again: the old version stays playable until the new one is fully downloaded.
+
+**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it.
+
+**A list installed on a PC:** use ADD FROM A FOLDER with its whole install folder (`ModOrganizer.ini`, `mods`, `profiles`, `overwrite`, and its own game folder if it has one). MOVE IT IN uses up that folder; COPY IT IN needs space for both.
+
+The list keeps its own load order, `Skyrim.ini` and `SkyrimCustom.ini`. Graphics still come from the launcher. SWITCH LIST OFF brings your own mods back. Use separate saves: a save made with a list won't load properly without it. Uninstalling the app deletes installed lists.
+
+**Differences from Wabbajack:** PC tools in the list aren't installed. Textures that Wabbajack would shrink by re-encoding are shrunk by dropping their largest sizes instead, so some are bigger. Every other file is checked against the list's hash. Mega, LoversLab and other sites without a plain link open in the browser.
+
 ## What's inside
 
 - **Windows runtime** from [GameNative](https://github.com/utkarshdalal/GameNative): Wine/Proton, FEX/Box64, DXVK and Turnip.

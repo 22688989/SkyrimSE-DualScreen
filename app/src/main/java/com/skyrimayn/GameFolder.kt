@@ -34,11 +34,18 @@ object GameFolder {
         _dir.value = ctx!!.getSharedPreferences(PREFS, 0).getString(KEY, null)
     }
 
-    /**
-     * The game folder as the mod manager and a modded launch see it: the mirror in the app's storage (the
-     * player's files plus the mods, see ModOverlay) once it exists, otherwise the player's folder.
-     */
+    /** The game folder a modded launch uses: the linked Mod Organizer list's (see LinkedList) when one is in use, else [managed]. */
     fun modded(): String? {
+        val d = _dir.value ?: return null
+        val c = ctx ?: return d
+        return LinkedList.active(c.filesDir)?.let { LinkedList.rootFor(c.filesDir, it, File(d)) }?.takeIf { it.isDirectory }?.path ?: managed()
+    }
+
+    /**
+     * The game folder as the mod manager sees it: the mirror in the app's storage (the player's files plus the
+     * mods, see ModOverlay) once it exists, otherwise the player's folder.
+     */
+    fun managed(): String? {
         val d = _dir.value ?: return null
         val c = ctx ?: return d
         return ModOverlay.rootFor(c.filesDir, File(d)).takeIf { it.isDirectory }?.path ?: d
@@ -98,6 +105,10 @@ object GameFolder {
         val version = readExeVersion(File(path, "SkyrimSE.exe")) ?: return@withContext null
         if (version.startsWith("$SUPPORTED_VERSION.")) null else wrongVersionMessage(version)
     }
+
+    /** [dir]'s SkyrimSE.exe version when it isn't the supported one, or null (right version, no exe, or unreadable). */
+    internal fun otherVersion(dir: File): String? =
+        readExeVersion(File(dir, "SkyrimSE.exe"))?.takeIf { !it.startsWith("$SUPPORTED_VERSION.") }
 
     /** Reads the file version from the exe's VS_FIXEDFILEINFO (in the resources near the end of the file). */
     private fun readExeVersion(exe: File): String? = runCatching {

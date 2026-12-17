@@ -64,13 +64,29 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
     val dirty by LoadOrder.dirty.collectAsState()
     val plugins by LoadOrder.plugins.collectAsState()
     val account by ModManager.account.collectAsState()
-    LaunchedEffect(gameDir) { ModManager.init(context); ModManager.load(); LoadOrder.load(context, gameDir); LoadOrder.autoSort(gameDir) }
+    LaunchedEffect(gameDir) { ModManager.init(context); ModManager.refreshLinked(); ModManager.load(); LoadOrder.load(context, gameDir); LoadOrder.autoSort(gameDir) }
     LaunchedEffect(notice) { if (notice != null) { delay(3000); ModManager.clearNotice() } }
     LaunchedEffect(tab) { if (tab == ModTab.DOWNLOADS) ModManager.load() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(ModManager::importArchive) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(GameFolder::pathFromTreeUri)?.let(ModManager::importFolder)
+    }
+
+    val linked by ModManager.linked.collectAsState()
+    var listChoice by remember { mutableStateOf<ListChoice?>(null) }
+    fun openList(source: File, stored: Boolean) {
+        scope.launch {
+            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val p = LinkedList.profiles(source)
+                val first = LinkedList.selectedProfile(source, p)
+                listOfNotNull(first) + p.filter { it != first }
+            } }.onSuccess { p -> listChoice = ListChoice(source, p, stored) }
+                .onFailure { ModManager.postNotice(it.message ?: "Couldn't read that folder") }
+        }
+    }
+    val listPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(GameFolder::pathFromTreeUri)?.let { openList(File(it), stored = false) }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -82,7 +98,7 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
                 }.padding(end = 14.dp))
                 Column(Modifier.weight(1f)) {
                     SkyText("MOD MANAGER", 22.sp, Sky.Text, 4.sp)
-                    SkyText("${mods.size} installed  ·  ${plugins.count { !it.locked && it.active }} plugins active  ·  " +
+                    SkyText((linked?.let { "Playing ${it.name} (${it.profile})  ·  " } ?: "${mods.size} installed  ·  ") + "${plugins.count { !it.locked && it.active }} plugins active  ·  " +
                         (account?.let { "Nexus: ${it.name}" } ?: "Nexus: not signed in"), 12.sp, Sky.Dim, 1.sp, light = true)
                 }
                 SkyText("GET MODS ›", 16.sp, Sky.Text, 3.sp, modifier = Modifier.clickable { NexusActivity.open(context) }.padding(10.dp))
@@ -106,6 +122,11 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
                     ModTab.OPTIONS -> ModOptions(
                         onInstallFile = { picker.launch(arrayOf("*/*")) },
                         onImportFolder = { folderPicker.launch(null) },
+                        linked = linked,
+                        choice = listChoice,
+                        onChoice = { listChoice = it },
+                        onPickList = { listPicker.launch(null) },
+                        onStoredList = { openList(it, stored = true) },
                     )
                 }
             }
@@ -232,15 +253,65 @@ private fun ListEntryRow(e: ModLists.Entry, installed: Boolean, download: ModMan
 // ---------------------------------------------------------------- options
 
 @Composable
-private fun ModOptions(onInstallFile: () -> Unit, onImportFolder: () -> Unit) {
+private fun ModOptions(
+    onInstallFile: () -> Unit, onImportFolder: () -> Unit, linked: LinkedList.Setup?,
+    choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit,
+) {
     val values by LauncherSettings.values.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
         SectionHeader("ADD MODS")
         EntryRow("INSTALL FROM FILE", ".ZIP  .7Z  .RAR", onInstallFile)
         EntryRow("IMPORT FROM PC", "EXPERIMENTAL · MOD ORGANIZER FOLDER", onImportFolder)
+        SectionHeader("WABBAJACK LISTS (EXPERIMENTAL)")
+        WabbajackLists(linked, choice, onChoice, onPickList, onStoredList)
         SectionHeader("NEXUS MODS")
         val adult = LauncherSettings.adultMods
         SelectorRow("SHOW ADULT-TAGGED MODS", adult.options, values[adult.key] ?: adult.default, { it.uppercase() }) { LauncherSettings.set(adult, it) }
+    }
+}
+
+/** A list the player picked, waiting for how to bring it in ([move], unless it's [stored] already) and which profile. */
+private data class ListChoice(val source: File, val profiles: List<String>, val stored: Boolean, val move: Boolean? = null)
+
+@Composable
+private fun WabbajackLists(linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
+    val context = LocalContext.current
+    val busy by ModManager.busy.collectAsState()
+    val idle = busy == null
+    val job by Wabbajack.state.collectAsState()
+    val stored = remember(linked, idle, job?.phase) { LinkedList.stored(context.filesDir) }
+    var deleting by remember { mutableStateOf<File?>(null) }
+    val gone = deleting
+    if (gone == null && choice == null && WabbajackGet(onStoredList)) return
+    when {
+        gone != null -> {
+            EntryRow("DELETE ${gone.name.uppercase()}", "CAN'T BE UNDONE") { deleting = null; ModManager.deleteList(gone) }
+            EntryRow("KEEP IT") { deleting = null }
+        }
+        choice != null && !choice.stored && choice.move == null -> {
+            EntryRow("MOVE IT IN", "USES UP THE FOLDER YOU PICKED") { onChoice(choice.copy(move = true)) }
+            EntryRow("COPY IT IN", "NEEDS SPACE FOR A SECOND COPY") { onChoice(choice.copy(move = false)) }
+            EntryRow("CANCEL") { onChoice(null) }
+        }
+        choice != null -> {
+            SkyText("Choose a profile of ${choice.source.name}:", 14.sp, Sky.Dim, 0.5.sp, light = true, modifier = Modifier.padding(4.dp))
+            SkyText("Start a new game with it. Saves made without this list won't work properly with it, or the other way round.", 13.sp, Sky.Dim, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(4.dp))
+            choice.profiles.forEach { p ->
+                EntryRow(p) {
+                    onChoice(null)
+                    if (choice.stored) ModManager.linkList(LinkedList.Setup(choice.source, p)) else ModManager.bringInList(choice.source, p, choice.move == true)
+                }
+            }
+            EntryRow("CANCEL") { onChoice(null) }
+        }
+        else -> {
+            stored.forEach { s ->
+                if (s == linked?.source) EntryRow("CHANGE PROFILE", linked.profile) { onStoredList(s) } else EntryRow("USE ${s.name.uppercase()}") { onStoredList(s) }
+                EntryRow("DELETE ${s.name.uppercase()}") { deleting = s }
+            }
+            if (linked != null) EntryRow("SWITCH LIST OFF", "BACK TO MY OWN MODS") { ModManager.unlinkList() }
+            EntryRow("ADD FROM A FOLDER", "INSTALLED ON A PC", onPickList)
+        }
     }
 }
 

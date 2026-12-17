@@ -332,6 +332,13 @@ object ModOverlay {
     /** Before a launch: the mirror is used when mods are on. SkyrimAYN/.nofastmods turns it off (troubleshooting). */
     fun prepare(filesDir: File, game: File) {
         active = null
+        val linked = LinkedList.active(filesDir)
+        if (linked != null && LauncherSettings.get(LauncherSettings.mods) == "Enabled") {
+            // Not caught: starting a linked list's saves without its mods would damage them, so Play stops and says why.
+            active = (if (LinkedList.isBuilt(filesDir, linked, game)) LinkedList.rootFor(filesDir, linked, game) else LinkedList.build(filesDir, linked, game)).path
+            Timber.i("SkyrimAYN: using linked list ${linked.name} (${linked.profile}) at $active")
+            return
+        }
         if (LauncherSettings.get(LauncherSettings.mods) != "Enabled" || File(game, "SkyrimAYN/.nofastmods").isFile) return
         runCatching {
             val t0 = System.currentTimeMillis()

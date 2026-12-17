@@ -567,6 +567,10 @@ object SkyrimEngine {
         Timber.i("SkyrimAYN: rendering ${w}x$h, upscaling ${if (fsr) "FSR" else "smooth"}")
         GameFolder.dir.value?.let { gameDir ->
             ModManager.whileIdle { ModOverlay.prepare(context.filesDir, File(gameDir)) }
+            val linked = LinkedList.active(context.filesDir)?.takeIf { ModOverlay.activeDir() != null }
+            // The linked folder may just have been rebuilt: put the companion back in.
+            if (linked != null) ModOverlay.activeDir()?.let { installSkse(context, it) }
+            LinkedList.applyInis(SkyrimIni.myGamesDir(c.rootDir), linked)
             runCatching {
                 SkyrimIni.applyLauncherSettings(c.rootDir, gameDir, w, h, LauncherSettings.get(LauncherSettings.quality))
             }.onFailure { Timber.e(it, "SkyrimAYN: couldn't write Skyrim INIs") }
@@ -602,7 +606,7 @@ object SkyrimEngine {
             SksePlugins.restore(dir)
             val old = SksePlugins.oldBuilds(dir)
             // Hidden from SKSE for this launch: an old build can quit Skyrim at start (Engine Fixes 7.0.20, #15).
-            SksePlugins.switchOff(dir, old)
+            SksePlugins.switchOff(dir, old, links = LinkedList.active(context.filesDir) != null)
             SksePlugins.problem(old)?.let { ModManager.postNotice(it); Problems.record("Mods for an older Skyrim", it) }
         }
         Timber.i("SkyrimAYN: launching ${if (skse) "through SKSE" else "without SKSE"}")
@@ -886,13 +890,17 @@ object SkyrimEngine {
         //  - Skyrim's process started and then quit without a window: on a first boot its Steam check can
         //    ask Steam to relaunch it, which never happens inside the engine. Start it again straight away.
         //  - Nothing at all after 5 minutes: close it and explain on the launcher.
+        // A Wabbajack list is far bigger, so it gets much longer.
+        val bigList = ModOverlay.activeDir() != null && LinkedList.active(activity.filesDir) != null
+        val windowLimit = if (bigList) 20 * 60_000L else 5 * 60_000L
+        val menuLimit = if (bigList) 30 * 60_000L else 8 * 60_000L
         scope.launch {
             var seen = false
             var goneAt = 0L
             var launcherAt = 0L
             while (launchToken == started && !_gameWindow.value) {
                 val now = System.currentTimeMillis()
-                if (now - started > 5 * 60_000L) {
+                if (now - started > windowLimit) {
                     Timber.w("SkyrimAYN: Skyrim's window never appeared; closing the stuck launch")
                     launchStuck = true
                     quitGame()
@@ -928,8 +936,8 @@ object SkyrimEngine {
             val windowAt = System.currentTimeMillis()
             while (launchToken == started && !Link.showing.value) {
                 // Generous: a big mod list can sit for over three minutes before it visibly starts loading.
-                if (System.currentTimeMillis() - windowAt > 8 * 60_000L && Link.state.value.status == LinkStatus.LIVE) {
-                    Timber.w("SkyrimAYN: no main menu 8 minutes after the window opened; closing and turning mods off")
+                if (System.currentTimeMillis() - windowAt > menuLimit && Link.state.value.status == LinkStatus.LIVE) {
+                    Timber.w("SkyrimAYN: no main menu ${menuLimit / 60_000} minutes after the window opened; closing and turning mods off")
                     modsStuck = true
                     quitGame()
                     break

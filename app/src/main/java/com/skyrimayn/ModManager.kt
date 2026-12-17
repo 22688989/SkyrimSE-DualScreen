@@ -96,7 +96,7 @@ object ModManager {
     /** The player's Skyrim folder (game files, and SkyrimAYN/ with mods.json and downloads). */
     private fun realGameDir(): File? = GameFolder.dir.value?.let(::File)
     /** The folder mods are installed into: the mirror in the app's storage (see ModOverlay), once it exists. */
-    private fun gameDir(): File? = GameFolder.modded()?.let(::File)
+    private fun gameDir(): File? = GameFolder.managed()?.let(::File)
     private fun root(game: File) = File(game, "SkyrimAYN")
     private fun dataDir(game: File) = File(game, "Data")
     private fun downloadsDir(game: File) = File(root(game), "downloads").apply { mkdirs() }
@@ -111,7 +111,7 @@ object ModManager {
             val synced = runCatching { ModOverlay.sync(appContext.filesDir, real) }.onFailure { Timber.e(it, "SkyrimAYN: mods folder sync failed") }.isSuccess
             val game = gameDir() ?: return@withLock
             readIndex(game)
-            if (synced) restoreMissing(game)
+            if (synced && !linkedListInUse()) restoreMissing(game)
         }
         gameDir()?.let(::refreshDownloads)
     }
@@ -316,6 +316,7 @@ object ModManager {
             lock.withLock {
                 val game = gameDir() ?: return@withLock
                 if (gameRunning()) { _notice.value = "Close Skyrim before installing mods"; return@withLock }
+                if (linkedListInUse()) { _notice.value = LINKED_NOTICE; return@withLock }
                 readIndex(game)
                 val (name, version) = prettyName(archive.name)
                 val id = slug(name, _mods.value.map { it.id }.toSet())
@@ -571,6 +572,7 @@ object ModManager {
             lock.withLock {
                 val game = gameDir() ?: return@withLock
                 if (gameRunning()) { _notice.value = "Close Skyrim before deleting mods"; return@withLock }
+                if (linkedListInUse()) { _notice.value = LINKED_NOTICE; return@withLock }
                 readIndex(game)
                 val data = dataDir(game)
                 val backup = ModOverlay.backupDir(appContext.filesDir)
@@ -636,9 +638,14 @@ object ModManager {
     val account: StateFlow<NexusApi.User?> = _account
 
     /** A free member's file waiting for them to confirm on Nexus's download page. */
-    data class FreeConfirm(val mod: NexusApi.Mod, val file: NexusApi.ModFile)
+    data class FreeConfirm(val mod: NexusApi.Mod, val file: NexusApi.ModFile, val domain: String = NexusApi.GAME_DOMAIN)
     private val _freeConfirm = MutableStateFlow<FreeConfirm?>(null)
     val freeConfirm: StateFlow<FreeConfirm?> = _freeConfirm
+    /** Asks a free member to confirm a file a Wabbajack list needs (see Wabbajack.take for the answer). */
+    internal fun askFree(domain: String, modId: Int, fileId: Int, name: String) {
+        _freeConfirm.value = FreeConfirm(NexusApi.Mod(modId, name, "", "", 0, 0, "", null, null, "", emptyList(), ""),
+            NexusApi.ModFile(fileId, name, "", "", true, 0, name, 0, ""), domain)
+    }
     fun cancelFreeConfirm() {
         _freeConfirm.value = null
         synchronized(queue) { queue.clear(); queuedIds.clear(); _queued.value = 0 }
@@ -872,6 +879,7 @@ object ModManager {
                 withContext(Dispatchers.Main) { openNexus() }
                 return@launch
             }
+            if (linkedListInUse()) { _notice.value = LINKED_NOTICE; return@launch }
             if (plugins.isNotEmpty()) LoadOrder.applyImported(appContext, plugins, gameDir()?.path)
             val busyIds = _downloads.value.filter { it.state == DlState.DOWNLOADING }.map(::downloadModId).toSet() + queuedMods()
             val wanted = entries.filter { it.nexusId > 0 && it.nexusId !in installedNexusIds() && it.nexusId !in busyIds }
@@ -904,6 +912,7 @@ object ModManager {
             lock.withLock {
                 val game = gameDir() ?: return@withLock
                 if (gameRunning()) { _notice.value = "Close Skyrim before installing mods"; return@withLock }
+                if (linkedListInUse()) { _notice.value = LINKED_NOTICE; return@withLock }
                 try {
                     readIndex(game)
                     val source = File(path)
@@ -943,6 +952,82 @@ object ModManager {
         }
     }
 
+    // ---------------------------------------------------------------- Mod Organizer / Wabbajack lists (LinkedList)
+
+    private const val LINKED_NOTICE = "A Wabbajack list is in use. Switch it off in OPTIONS to change your own mods."
+    private val _linked = MutableStateFlow<LinkedList.Setup?>(null)
+    /** The list in use instead of the mods above, or null. */
+    val linked: StateFlow<LinkedList.Setup?> = _linked
+    private fun linkedListInUse() = LinkedList.active(appContext.filesDir) != null
+    fun refreshLinked() { _linked.value = LinkedList.active(appContext.filesDir) }
+
+    /** Plays with a list that is in the app's storage from now on. The app's own mods stay as they are. */
+    fun linkList(setup: LinkedList.Setup) = listJob("Couldn't use it") { game -> linkNow(setup, game) }
+
+    /** Moves or copies a list from shared storage into the app's, then plays with it. Can be repeated if interrupted. */
+    fun bringInList(source: File, profile: String, move: Boolean) = listJob("Import stopped (choose the same folder to carry on)") { game ->
+        checkListVersion(source)
+        _busy.value = Busy("READING", source.name)
+        val store = LinkedList.bringIn(appContext.filesDir, source, game, move) { done, total, what ->
+            _busy.value = Busy("${if (move) "MOVING" else "COPYING"} ${done / 1_000_000_000} OF ${total / 1_000_000_000} GB", what, if (total > 0) done.toFloat() / total else -1f)
+        }
+        linkNow(LinkedList.Setup(store, profile), game)
+    }
+
+    /** Deletes a stored list for good. */
+    fun deleteList(store: File) = listJob("Couldn't delete it") {
+        _busy.value = Busy("DELETING", store.name)
+        LinkedList.delete(appContext.filesDir, store)
+        GameFolder.modded()?.let { LoadOrder.load(appContext, it); LoadOrder.autoSort(it) }
+        _notice.value = "${store.name} deleted"
+    }
+
+    private fun listJob(failed: String, work: suspend (File) -> Unit) {
+        scope.launch {
+            lock.withLock {
+                val game = realGameDir() ?: run { _notice.value = "Choose your Skyrim folder first"; return@withLock }
+                if (gameRunning()) { _notice.value = "Close Skyrim first"; return@withLock }
+                try { work(game) } catch (e: Exception) {
+                    Timber.w(e, "SkyrimAYN: $failed")
+                    _notice.value = "$failed: ${e.message}"
+                } finally {
+                    _busy.value = null
+                    refreshLinked()
+                }
+            }
+        }
+    }
+
+    /** A list made for another Skyrim brings SKSE plugins that can't load in this one. */
+    private fun checkListVersion(source: File) {
+        LinkedList.stockGame(source)?.let(GameFolder::otherVersion)?.let { throw IOException("${source.name} is made for Skyrim $it, not ${GameFolder.SUPPORTED_VERSION}") }
+    }
+
+    private suspend fun linkNow(setup: LinkedList.Setup, game: File) {
+        checkListVersion(setup.source)
+        _busy.value = Busy("PREPARING", setup.name)
+        SaveGames.backup(appContext, game)
+        LinkedList.build(appContext.filesDir, setup, game) { i, n, mod -> _busy.value = Busy("PREPARING $i OF $n", mod, i.toFloat() / n) }
+        LinkedList.activate(appContext.filesDir, setup)
+        GameFolder.modded()?.let { LoadOrder.load(appContext, it); LoadOrder.autoSort(it) }
+        val gone = LinkedList.lastMissing
+        _notice.value = if (gone.isEmpty()) "${setup.name} is ready"
+            else "${setup.name} is ready, but ${gone.size} mods have no folder (first: ${gone.first()}). Was it copied completely?"
+    }
+
+    /** Back to the app's own mods and load order. The list stays in the app's storage. */
+    fun unlinkList() {
+        scope.launch {
+            lock.withLock {
+                if (gameRunning()) { _notice.value = "Close Skyrim first"; return@withLock }
+                LinkedList.deactivate(appContext.filesDir)
+                refreshLinked()
+                GameFolder.modded()?.let { LoadOrder.load(appContext, it); LoadOrder.autoSort(it) }
+                _notice.value = "List switched off. Your own mods are back."
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Nexus "Mod Manager Download" (nxm://) links
 
     private const val PREFS = "skyrimayn_nexus"
@@ -962,6 +1047,8 @@ object ModManager {
             _notice.value = "Sign in to Nexus Mods first"
             return true
         }
+        val given = q.getQueryParameter("key")?.let { k -> q.getQueryParameter("expires")?.let { k to it } }
+        if (Wabbajack.take(modId.toLong(), fileId.toLong()) { NexusApi.link(key, game, modId.toLong(), fileId.toLong(), given) }) return true
         scope.launch {
             try {
                 fun get(path: String): String {

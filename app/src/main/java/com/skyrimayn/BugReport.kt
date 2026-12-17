@@ -56,7 +56,7 @@ object BugReport {
     private const val MAX_LOG_BYTES = 2_000_000
     private const val MAX_MOD_LOGS = 8
     private const val MAX_MOD_LOG_BYTES = 300_000
-    private const val REPO = "Plus-Cloud/SkyrimSE-DualScreen"
+    private val REPO: String get() = app.gamenative.BuildConfig.REPO
     /** Where the last report was saved, for the notice ("Download/....zip"). */
     var lastSaved: String? = null; private set
 

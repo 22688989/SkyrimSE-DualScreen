@@ -151,9 +151,13 @@ object NexusApi {
         JSONArray(v1("games/$GAME_DOMAIN/mods/$modId/files/$fileId/download_link.json", key)).getJSONObject(0).getString("URI")
     }
 
+    /** A direct link to any game's file: for Premium accounts, or with the [nxm] key and expiry a free account was given. */
+    fun link(key: String, domain: String, modId: Long, fileId: Long, nxm: Pair<String, String>? = null): String =
+        JSONArray(v1("games/$domain/mods/$modId/files/$fileId/download_link.json" + nxm?.let { "?key=${it.first}&expires=${it.second}" }.orEmpty(), key)).getJSONObject(0).getString("URI")
+
     /** The page where a free member confirms a file; it answers with an nxm:// link. */
-    fun freeDownloadPage(modId: Int, fileId: Int) =
-        "https://www.nexusmods.com/$GAME_DOMAIN/mods/$modId?tab=files&file_id=$fileId&nmm=1"
+    fun freeDownloadPage(modId: Int, fileId: Int, domain: String = GAME_DOMAIN) =
+        "https://www.nexusmods.com/$domain/mods/$modId?tab=files&file_id=$fileId&nmm=1"
 
     /** Nexus descriptions are BBCode with some HTML; turn them into tidy plain text. */
     fun bbcodeToText(src: String): String {

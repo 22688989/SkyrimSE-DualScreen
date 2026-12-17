@@ -32,7 +32,11 @@ object LoadOrder {
     private val _dirty = MutableStateFlow(false)
     val dirty: StateFlow<Boolean> = _dirty
 
-    private fun ours(ctx: Context) = File(ctx.filesDir, "skyrimayn/plugins.txt")
+    /** A Wabbajack list's order was made by its author: [autoSort] only checks for missing masters. */
+    @Volatile private var keepOrder = false
+
+    /** A Wabbajack list in use has its own file, so switching it off leaves the app's own order as it was. */
+    private fun ours(ctx: Context) = LinkedList.active(ctx.filesDir)?.let { LinkedList.pluginsFile(ctx.filesDir, it) } ?: File(ctx.filesDir, "skyrimayn/plugins.txt")
     /** Where older versions kept an imported list's order until its mods arrived; merged into ours on load. */
     private fun legacyImported(ctx: Context) = File(ctx.filesDir, "skyrimayn/imported-plugins.txt")
 
@@ -81,7 +85,9 @@ object LoadOrder {
         val implicit = (IMPLICIT + ccc).mapNotNull { presentLower[it.lowercase()] }.distinct()
         val implicitLower = implicit.map { it.lowercase() }.toSet()
 
-        legacyImported(ctx).takeIf { it.isFile }?.let { f ->
+        keepOrder = LinkedList.active(ctx.filesDir) != null
+        // Not into a list's own file: the old imported order belongs to the app's own mods.
+        if (!keepOrder) legacyImported(ctx).takeIf { it.isFile }?.let { f ->
             writeSaved(ctx, merge(parse(f), parse(ours(ctx)))); f.delete()
         }
         // Saved order: ours, else the prefix's (first run after the game made one).
@@ -98,7 +104,8 @@ object LoadOrder {
         // New plugins (just installed) go at the end, enabled. Masters before plugins among the new ones.
         present.filter { it.lowercase() !in implicitLower && it.lowercase() !in seen }
             .sortedWith(compareBy({ !isMasterFile(it) }, { it.lowercase() }))
-            .forEach { ordered += PluginEntry(it, active = true, locked = false, light = it.endsWith(".esl", true)) }
+            // A list names every plugin it wants: one it doesn't name stays off, as in Mod Organizer.
+            .forEach { ordered += PluginEntry(it, active = !keepOrder, locked = false, light = it.endsWith(".esl", true)) }
 
         _plugins.value = implicit.map { PluginEntry(it, true, locked = true, light = it.endsWith(".esl", true)) } + ordered
         _dirty.value = false
@@ -139,6 +146,13 @@ object LoadOrder {
         val free = all.filter { !it.locked }
         val present = all.map { it.name.lowercase() }.toSet()
         val headers = free.associate { it.name to readHeader(File(data, it.name)) }
+        if (keepOrder) {
+            _plugins.value = locked + free.map { p ->
+                val h = headers[p.name]
+                p.copy(light = p.light || h?.light == true, missingMasters = h?.masters.orEmpty().filter { it.lowercase() !in present })
+            }
+            return@withContext
+        }
         val index = free.withIndex().associate { it.value.name.lowercase() to it.index }
         val placed = LinkedHashSet<String>()
         val result = ArrayList<PluginEntry>()
