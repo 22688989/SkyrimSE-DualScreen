@@ -44,7 +44,8 @@ jobs:
           ./gradlew :app:assembleModernRelease --console=plain
           "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs app/build/outputs/apk/modern/release/*.apk
       - uses: actions/upload-artifact@v4
-        if: steps.key.outputs.ready == 'true'
+        # Anyone signed in to GitHub can download a public repository's artifacts, and the APK has libraries that may not be shared.
+        if: steps.key.outputs.ready == 'true' && github.event.repository.private
         with:
           name: SkyrimSE-DualScreen-wabbajack
           path: app/build/outputs/apk/modern/release/*.apk

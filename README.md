@@ -93,7 +93,7 @@ Mods the list ships switched off can be installed too (MODS THE LIST HAS OFF) an
 
 **Not included:** making lists (Wabbajack's compiler), lists for other games or other Skyrim versions, Mod Organizer and PC tools, buying or downloading Creations, and repairing the game's own files. Steam shortcuts, Proton prefixes and Windows components, which Jackify sets up, are this app's own job already.
 
-**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it.
+**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it. A public repository offers none either, since anyone could download it and some of the app's libraries may not be shared.
 
 **A list installed on a PC:** use ADD FROM A FOLDER with its whole install folder (`ModOrganizer.ini`, `mods`, `profiles`, `overwrite`, and its own game folder if it has one). MOVE IT IN uses up that folder; COPY IT IN needs space for both.
 
