@@ -44,12 +44,22 @@ jobs:
       - name: Fit the build's memory to this machine
         run: |
           mkdir -p "$HOME/.gradle"
-          printf '%s\n' 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 'kotlin.daemon.jvmargs=-Xmx3g' 'org.gradle.workers.max=2' >> "$HOME/.gradle/gradle.properties"
-          sudo fallocate -l 8G /build.swap && sudo chmod 600 /build.swap && sudo mkswap /build.swap && sudo swapon /build.swap
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 'kotlin.daemon.jvmargs=-Xmx6g' 'org.gradle.workers.max=2' >> "$HOME/.gradle/gradle.properties"
+          # Tools this build doesn't use, to make room on the disk.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo fallocate -l 6G /build.swap && sudo chmod 600 /build.swap && sudo mkswap /build.swap && sudo swapon /build.swap
           nproc; free -m; df -h /
       - name: Build
+        # Lint and the tests run in the public repository, on the same commit.
+        env:
+          SKIP: ${{ github.event.repository.private && '-x :app:lintVitalModernRelease' || '' }}
         run: |
-          ./gradlew :app:assembleModernRelease --console=plain
+          # Compiled first and on its own: the Kotlin compiler needs about 6 GB and keeps it until it's stopped.
+          ./gradlew :app:compileModernReleaseKotlin --console=plain
+          free -m
+          ./gradlew --stop; pkill -f KotlinCompileDaemon || true
+          ./gradlew :app:assembleModernRelease $SKIP --console=plain
+          free -m; df -h /
           signed=$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs app/build/outputs/apk/modern/release/*.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           key=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
           echo "APK: $signed, key: $key"
@@ -62,6 +72,7 @@ jobs:
           path: app/build/outputs/apk/modern/release/*.apk
           if-no-files-found: error
       - name: Test
+        if: ${{ !github.event.repository.private }}
         run: >
           ./gradlew :app:testModernDebugUnitTest --console=plain
           --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.Mj*' --tests 'com.skyrimayn.Nx*'
