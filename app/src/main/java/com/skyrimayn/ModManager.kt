@@ -954,7 +954,7 @@ object ModManager {
 
     // ---------------------------------------------------------------- Mod Organizer / Wabbajack lists (LinkedList)
 
-    private const val LINKED_NOTICE = "A Wabbajack list is in use. Switch it off in OPTIONS to change your own mods."
+    private const val LINKED_NOTICE = "A list or collection is in use. Switch it off in OPTIONS to change your own mods."
     private val _linked = MutableStateFlow<LinkedList.Setup?>(null)
     /** The list in use instead of the mods above, or null. */
     val linked: StateFlow<LinkedList.Setup?> = _linked
@@ -1039,6 +1039,7 @@ object ModManager {
      * Needs the player's personal API key (nexusmods.com > Site preferences > API keys).
      */
     fun handleNxm(url: String): Boolean {
+        NxCollection.address(url)?.let { (slug, revision) -> _notice.value = Wabbajack.openCollection(slug, revision); return true }
         val m = Regex("^nxm://([^/]+)/mods/(\\d+)/files/(\\d+)", RegexOption.IGNORE_CASE).find(url) ?: return false
         val (game, modId, fileId) = m.destructured
         val q = Uri.parse(url)

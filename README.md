@@ -85,6 +85,10 @@ Once the list works, its folder in `Wabbajack downloads` can be deleted. Keeping
 
 **An installed list:** open it under OPTIONS to change profile, put its load order back, look for an update, check and repair its files, read crash logs, or delete it. An update downloads and installs only what changed, and keeps saves, changed settings and what mods wrote. The old version stays playable until the new one is fully downloaded.
 
+Mods the list ships switched off can be installed too (MODS THE LIST HAS OFF) and switched on under SWITCH MODS ON OR OFF.
+
+**Nexus collections:** GET A NEXUS COLLECTION searches Nexus, or opens a pasted link; "Add collection" on the website works too. The mods are installed the way the author had them: their installer choices, file lists, patches, conflict rules, load order and INI changes. Optional mods can be chosen before or later, and updates only touch what changed. SKSE and Address Library are always the ones for Skyrim 1.7.104, and SKSE plugins for an older Skyrim are switched off, so a collection made for another version may not work fully. Mods with a scripted (C#) installer, and SkyrimPrefs.ini changes, aren't supported; NOTES in the collection's page says when that matters.
+
 **From Jackify:** folders some mods can't make under Wine are made for them, mods Jackify marks as not working are left out, and SSE Display Tweaks gets the launcher's resolution.
 
 **Not included:** making lists (Wabbajack's compiler), lists for other games or other Skyrim versions, Mod Organizer and PC tools, buying or downloading Creations, and repairing the game's own files. Steam shortcuts, Proton prefixes and Windows components, which Jackify sets up, are this app's own job already.

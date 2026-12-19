@@ -52,7 +52,7 @@ jobs:
       - name: Test
         run: >
           ./gradlew :app:testModernDebugUnitTest --console=plain
-          --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.Wj*'
+          --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.Wj*' --tests 'com.skyrimayn.Nx*'
           --tests 'com.skyrimayn.LoadOrder*' --tests 'com.skyrimayn.SksePluginsTest'
       - uses: actions/upload-artifact@v4
         if: failure()

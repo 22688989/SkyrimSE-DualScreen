@@ -120,4 +120,9 @@ class WjUpdateTest : WjInstallTest() {
         assertFalse(LinkedList.isBuilt(files, s, game))
         assertFalse(File(LinkedList.build(files, s, game), "Data/List.esp").exists())
     }
+
+    @Test fun modsThatAreOffCanBeInstalledToo() {
+        val f = changed("off.wabbajack") { it.replace("mods\\\\Second\\\\deep.txt", "mods\\\\Off\\\\deep.txt") }
+        assertFalse(WjList(f).files.any { it.to.endsWith("deep.txt") }); assertTrue(WjList(f, everything = true).files.any { it.to.endsWith("deep.txt") })
+    }
 }

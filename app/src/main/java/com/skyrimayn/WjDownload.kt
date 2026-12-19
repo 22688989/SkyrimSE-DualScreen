@@ -53,7 +53,8 @@ internal class WjDownload(
                     "Bethesda" -> throw Final("Creation Club content: get it in the game first")
                     else -> throw page(a)?.let(::ByHand) ?: Final("Can't be downloaded here (${s.type})")
                 }
-                if (hash != a.hash) { part.delete(); throw if (s.type in WEB) ByHand(page(a)!!) else Wrong() }
+                val right = when { a.md5 == null -> hash == a.hash; a.md5.isEmpty() -> true; else -> NxInstaller.md5(part) == a.md5 }
+                if (!right) { part.delete(); throw if (s.type in WEB) ByHand(page(a)!!) else Wrong() }
                 to.delete()
                 if (!part.renameTo(to)) throw Final("Couldn't save ${to.name}")
                 return hash
@@ -86,12 +87,15 @@ internal class WjDownload(
         return c
     }
 
-    private fun file(url: String, part: File, size: Long, headers: Map<String, String>, onBytes: (Long) -> Unit): Long {
+    /** [expected] is 0 when the size isn't known; then the site's word is taken. */
+    private fun file(url: String, part: File, expected: Long, headers: Map<String, String>, onBytes: (Long) -> Unit): Long {
+        var size = expected
         var at = part.length().takeIf { it < size } ?: 0L
         val c = try { open(url, at, headers) } catch (e: Http) { if (e.code == 416) part.delete(); throw e }
         try {
             if (at > 0 && c.responseCode != 206) at = 0   // the site can't carry on: start over
             if (c.contentType.orEmpty().startsWith("text/html")) throw IOException("The site sent a web page instead of the file")
+            if (size <= 0) size = c.contentLengthLong.takeIf { it > 0 } ?: Long.MAX_VALUE
             val hash = XxHash64()
             RandomAccessFile(part, "rw").use { f ->
                 if (at > 0) { val b = ioBuffer(); var left = at; while (left > 0) { val n = f.read(b, 0, minOf(left, b.size.toLong()).toInt()); hash.update(b, 0, n); left -= n } }
@@ -107,7 +111,7 @@ internal class WjDownload(
                     }
                 }
             }
-            if (at < size) throw IOException("The connection was lost")
+            if (at < size && size != Long.MAX_VALUE) throw IOException("The connection was lost")
             return hash.digest()
         } finally { c.disconnect() }
     }
@@ -164,6 +168,7 @@ internal class WjDownload(
             "LoversLabOAuth", "LoversLab" -> "https://www.loverslab.com/files/file/${long("IPS4Mod")}/"
             "VectorPlexusOAuth", "VectorPlexus" -> "https://vectorplexis.com/files/file/${long("IPS4Mod")}/"
             "WabbajackCDN" -> null
+            "Manual" -> text("Url").takeIf { it.startsWith("http") } ?: ""
             else -> text("Url").takeIf { it.startsWith("http") }
         } }
 

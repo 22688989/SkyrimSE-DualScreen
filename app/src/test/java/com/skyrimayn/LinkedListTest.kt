@@ -208,4 +208,16 @@ class LinkedListTest {
         assertEquals("player", File(docs, "Skyrim.ini").readText()); assertFalse(File(docs, "SkyrimCustom.ini").exists())
         assertEquals(1, docs.list()!!.size)
     }
+
+    @Test fun modsCanBeSwitched() {
+        val files = tmp.newFolder(); val store = File(files, "mo2lists/S"); val s = LinkedList.Setup(store, "P")
+        fun put(p: String, t: String) = File(store, p).run { parentFile!!.mkdirs(); writeText(t) }
+        put("profiles/P/modlist.txt", "# by MO2\r\n+B\r\n-Part_separator\r\n-Off\r\n-Gone\r\n+A\r\n"); put("profiles/P/plugins.txt", "*b.esp\r\n")
+        put("mods/A/a.txt", "a"); put("mods/B/b.esp", "b"); put("mods/Off/Extra.esp", "x")
+        assertEquals(listOf("B" to true, "Off" to false, "A" to true), LinkedList.mods(s))
+        LinkedList.setMods(s, mapOf("Off" to true, "A" to false))
+        assertEquals("# by MO2\r\n+B\r\n-Part_separator\r\n+Off\r\n-Gone\r\n-A\r\n", File(store, "profiles/P/modlist.txt").readText())
+        assertEquals("*b.esp\r\n*Extra.esp\r\n", File(store, "profiles/P/plugins.txt").readText())
+        LinkedList.setMods(s, mapOf("Off" to false)); LinkedList.setMods(s, mapOf("Off" to true)); assertEquals(2, File(store, "profiles/P/plugins.txt").readLines().size)
+    }
 }

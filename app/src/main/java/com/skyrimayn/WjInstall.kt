@@ -14,7 +14,8 @@ internal class WjSource(val type: String, private val fields: Map<String, Any?>)
     fun long(key: String) = text(key).toLongOrNull() ?: 0L
     @Suppress("UNCHECKED_CAST") fun list(key: String) = (fields[key] as? List<String?>).orEmpty().filterNotNull()
 }
-internal class WjArchive(val hash: Long, val name: String, val size: Long, val source: WjSource) {
+/** [md5] is for files that aren't known by xxHash (Nexus collections, where [hash] is only a number for the file): the MD5, or empty when only the size can be checked. */
+internal class WjArchive(val hash: Long, val name: String, val size: Long, val source: WjSource, val md5: String? = null) {
     val isGameFile get() = source.type == "GameFileSource"
     val gamePath get() = source.text("GameFile").replace('\\', '/')
 }
@@ -34,7 +35,7 @@ internal class WjMerge(val to: String, val hash: Long, val size: Long, val patch
  * list's own game folder. Mod Organizer itself and the PC tools a list brings are left out, and so are their downloads.
  * Read twice, piece by piece: first for the profiles, then for the files.
  */
-internal class WjList(val file: File) {
+internal class WjList(val file: File, /** Also the mods that every profile has switched off. */ private val everything: Boolean = false) {
     var name = ""; private set
     var version = ""; private set
     var gameType = ""; private set
@@ -74,7 +75,7 @@ internal class WjList(val file: File) {
                         if (low == "modorganizer.ini") stock = stockName(zip.text(d["SourceDataID"] as String), base)
                         if (low.startsWith("profiles/") && low.endsWith("/modlist.txt") && low.count { it == '/' } == 2) {
                             profiles += to
-                            LinkedList.enabledMods(zip.text(d["SourceDataID"] as String).lines()).mapTo(used) { it.lowercase() }
+                            zip.text(d["SourceDataID"] as String).lines().let { l -> LinkedList.enabledMods(l) + if (everything) LinkedList.disabledMods(l) else emptyList() }.mapTo(used) { it.lowercase() }
                         }
                     }
                     "CreateBSA" -> allBsas += bsa(d, to)
@@ -456,5 +457,8 @@ internal class WjHashes(private val file: File) {
     @Synchronized fun put(f: File, hash: Long) { known.setProperty(key(f), XxHash64.text(hash)); file.parentFile?.mkdirs(); file.appendText(line(key(f), XxHash64.text(hash))) }
     private fun line(k: String, v: String) = java.io.StringWriter().also { w -> Properties().apply { setProperty(k, v) }.store(w, null) }.toString().lines().filter { it.isNotBlank() && !it.startsWith("#") }.joinToString("\n", postfix = "\n")
     fun of(f: File): Long = get(f)?.let(XxHash64::parse) ?: XxHash64.of(f).also { put(f, it) }
-    fun matches(f: File, a: WjArchive) = f.isFile && f.length() == a.size && of(f) == a.hash
+    @Synchronized private fun putMd5(f: File, v: String) { known.setProperty(key(f) + "|md5", v); file.parentFile?.mkdirs(); file.appendText(line(key(f) + "|md5", v)) }
+    private fun md5(f: File): String = synchronized(this) { known.getProperty(key(f) + "|md5") } ?: NxInstaller.md5(f).also { putMd5(f, it) }
+    fun matches(f: File, a: WjArchive) = f.isFile && (f.length() == a.size || a.md5 != null && a.size <= 0 && f.length() > 0) &&
+        when { a.md5 == null -> of(f) == a.hash; a.md5.isEmpty() -> true; else -> md5(f) == a.md5 }
 }

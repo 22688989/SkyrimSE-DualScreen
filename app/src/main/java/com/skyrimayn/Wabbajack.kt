@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.libarchive.Archive
 import me.zhanghai.android.libarchive.ArchiveEntry
@@ -43,12 +44,12 @@ import java.util.concurrent.atomic.AtomicInteger
 object Wabbajack {
     data class Place(val label: String, val folder: File, val free: Long)
     /** A file the player has to fetch. Nexus's for free accounts go through its SLOW DOWNLOAD page in the app. */
-    data class Hand(val hash: Long, val name: String, val size: Long, val page: String, val domain: String?, val mod: Long, val file: Long)
+    data class Hand(val hash: Long, val name: String, val size: Long, val page: String, val domain: String?, val mod: Long, val file: Long, val md5: String? = null, val note: String = "")
     enum class Phase { WORKING, STOPPED, BY_HAND, READY, CHECKED }
     /** Something the player has to know, with the files it's about. */
     class Trouble(message: String, val lines: List<String>) : IOException(message)
     data class State(val list: String, val phase: Phase, val title: String, val detail: String = "", val progress: Float = -1f,
-                     val byHand: List<Hand> = emptyList(), val store: File? = null, val lines: List<String> = emptyList())
+                     val byHand: List<Hand> = emptyList(), val store: File? = null, val lines: List<String> = emptyList(), val canSkip: Boolean = false)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow<State?>(null)
@@ -144,18 +145,30 @@ object Wabbajack {
     /** Opened from a wabbajack:// link. Returns what to tell the player. */
     fun open(link: String): String {
         val (list, file) = WjGallery.link(link)
-        if (list == null && file == null) return "Only Wabbajack lists can be opened, not Nexus collections"
+        if (list == null && file == null) return "That link isn't for a list"
         _asked.value = list ?: file
         return "Open the Mod Manager's OPTIONS to see the list"
     }
+
+    private val _askedCollection = MutableStateFlow<Pair<String, Int>?>(null)
+    /** The collection a link asked for, and its revision, until it's shown. */
+    val askedCollection: StateFlow<Pair<String, Int>?> = _askedCollection
+    fun collectionShown() { _askedCollection.value = null }
+    /** Opened from "Add collection" on Nexus. Returns what to tell the player. */
+    fun openCollection(slug: String, revision: Int): String { _askedCollection.value = slug to revision; return "Open the Mod Manager's OPTIONS to see the collection" }
 
     // ---------------------------------------------------------------- installed lists
 
     /** What's known about a list installed here. Null for one brought in from a folder. */
     class Installed(private val p: Properties) {
         private fun t(k: String) = p.getProperty(k).orEmpty()
-        val title = t("title"); val version = t("version"); val id = t("id"); val readme = t("readme"); val website = t("website"); val discord = t("discord"); val hash = t("hash")
+        val title = t("title"); val version = t("version"); val id = t("id"); val readme = t("readme"); val website = t("website"); val discord = t("discord"); val hash = t("hash"); val folder = File(t("folder"))
         internal fun properties() = Properties().also { it.putAll(p) }
+        /** The Nexus collection's short name; null for Wabbajack lists. */
+        val collection = id.takeIf { it.startsWith(NEXUS) }?.removePrefix(NEXUS)
+        /** Also has the mods the list ships switched off. */
+        val everything = t("off") == "too"
+        val optional = t("optional").split('\n').filter { it.isNotEmpty() }.toSet()
     }
     private const val ABOUT = "wabbajack-list.properties"
     fun about(store: File): Installed? = File(store, ABOUT).takeIf { it.isFile }?.let { f -> runCatching { Installed(Properties().apply { f.reader().use(::load) }) }.getOrNull() }
@@ -170,6 +183,25 @@ object Wabbajack {
         }.toMap()
     }
 
+    /** What a collection's author and its install had to say. */
+    fun notes(store: File): List<String> = File(store, NOTES).takeIf { it.isFile }?.readLines().orEmpty()
+
+    private fun adult() = LauncherSettings.get(LauncherSettings.adultMods) == "Shown"
+    suspend fun collection(slug: String, revision: Int = 0) = withContext(Dispatchers.IO) { NexusApi.collectionRevision(slug, revision, adult(), ModManager.apiKey()) }
+    suspend fun collections(search: String, sort: NexusApi.CollectionSort, offset: Int) = NexusApi.collections(search, sort, offset, adult = adult(), key = ModManager.apiKey())
+
+    /** Looks up whether an installed list or collection has a newer version. */
+    suspend fun lookForUpdate(store: File) {
+        val slug = about(store)?.collection ?: return findUpdates(gallery())
+        val r = collection(slug)
+        if (WjGallery.newer("${r.revision}", about(store)?.version.orEmpty())) _updates.value = _updates.value + (store.name to entry(r))
+    }
+    fun entry(r: NexusApi.CollectionRevision) = r.about.let { a -> WjEntry(NEXUS + a.slug, a.name, a.author, "${r.revision}", a.summary, a.adult, NEXUS + a.slug, "", 0, a.size, a.size,
+        website = "https://www.nexusmods.com/games/skyrimspecialedition/collections/${a.slug}", image = a.image) }
+
+    /** Installs or changes a collection with these [optional] mods. */
+    fun startCollection(context: Context, r: NexusApi.CollectionRevision, folder: File, optional: Set<String>) = start(context, entry(r), folder, mapOf("optional" to optional.joinToString("\n")))
+
     /** Installs the same list over itself: only what's missing or damaged is put back. */
     fun repair(context: Context, store: File) {
         init(context)
@@ -180,13 +212,23 @@ object Wabbajack {
         resume(context)
     }
 
+    /** Adds the mods a Wabbajack list ships switched off, so they can be switched on. */
+    fun addTheRest(context: Context, store: File) {
+        init(context)
+        val p = about(store)?.properties() ?: return
+        if (working || job() != null) return
+        p.setProperty("off", "too")
+        jobFile().parentFile?.mkdirs(); jobFile().writer().use { p.store(it, null) }
+        resume(context)
+    }
+
     /** Changes an installed list into the newer version [to], with its downloads in the same folder as before. */
     fun update(context: Context, store: File, to: WjEntry) {
         init(context)
         val p = about(store)?.properties() ?: return
         // Under the name it has here: a list that was renamed in the gallery is still the same one.
         if (working || job() != null) return
-        start(context, to.copy(title = p.getProperty("title")), File(p.getProperty("folder")))
+        start(context, to.copy(title = p.getProperty("title")), File(p.getProperty("folder")), mapOf("optional" to p.getProperty("optional").orEmpty(), "off" to p.getProperty("off").orEmpty()))
     }
 
     /** Logs mods such as Crash Logger wrote, newest first. */
@@ -229,13 +271,13 @@ object Wabbajack {
     }
     private fun job(): Job? = jobFile().takeIf { it.isFile }?.let { f -> runCatching { Job(Properties().apply { f.reader().use(::load) }) }.getOrNull() }
 
-    fun start(context: Context, e: WjEntry, folder: File) {
+    fun start(context: Context, e: WjEntry, folder: File, more: Map<String, String> = emptyMap()) {
         init(context)
         if (working) return
         jobFile().parentFile?.mkdirs()
         val p = Properties()
         mapOf("title" to e.title, "url" to e.url, "hash" to e.hash, "size" to "${e.size}", "folder" to folder.path, "id" to e.id, "version" to e.version, "readme" to e.readme, "website" to e.website, "discord" to e.discord)
-            .forEach { (k, v) -> p.setProperty(k, v) }
+            .plus(more).forEach { (k, v) -> p.setProperty(k, v) }
         jobFile().writer().use { p.store(it, null) }
         resume(context)
     }
@@ -251,7 +293,7 @@ object Wabbajack {
         show(job, "STARTING")
         startService()
         scope.launch {
-            try { run(job) } catch (e: Throwable) {
+            try { if (job.url.startsWith(NEXUS)) runCollection(job) else run(job) } catch (e: Throwable) {
                 Timber.w(e, "Wabbajack: ${job.title} stopped")
                 val why = if (e is WjInstaller.Stopped) (if (ModManager.gameRunning()) "Skyrim is running. Carry on when it's closed." else "") else if (e is OutOfMemoryError) "Not enough memory. Close other apps and carry on." else e.message ?: e.toString()
                 _state.value = State(job.title, Phase.STOPPED, if (e is WjInstaller.Stopped) "PAUSED" else "STOPPED", why, lines = (e as? Trouble)?.lines.orEmpty())
@@ -295,7 +337,7 @@ object Wabbajack {
         if (local && !hashes.matches(listFile, self)) throw IOException("${listFile.name} was changed since. Give up on this list and choose it again.")
         if (!hashes.matches(listFile, self)) hashes.put(listFile, download.fetch(self, listFile) { show(job, "GETTING THE LIST", "${gb(it)} of ${gb(job.size)} GB", it.toFloat() / job.size) }.also { LinkedList.settle(listFile) })
         show(job, "READING THE LIST")
-        val list = WjList(listFile)
+        val list = WjList(listFile, job.about.getProperty("off") == "too")
         if (!list.gameType.equals("SkyrimSpecialEdition", true)) throw IOException("This list is for another game (${list.gameType})")
 
         list.madeFor?.let { v -> if (v != GameFolder.SUPPORTED_VERSION && !v.startsWith(GameFolder.SUPPORTED_VERSION + ".")) throw IOException("This list is made for Skyrim $v. This app plays ${GameFolder.SUPPORTED_VERSION}.") }
@@ -358,6 +400,116 @@ object Wabbajack {
         _state.value = State(job.title, Phase.READY, "READY", store = store)
     }
 
+    private const val NEXUS = "nexus/"
+    private const val NOTES = "collection-notes.txt"
+    private const val SKSE = 30379
+    private const val ADDRESS_LIBRARY = 32444
+
+    /** The same job for a Nexus collection: its own file, the mods' downloads, then [NxInstaller]. */
+    private fun runCollection(job: Job) {
+        val game = GameFolder.dir.value?.let(::File) ?: throw IOException("Choose your Skyrim folder first")
+        GameFolder.otherVersion(game)?.let { throw IOException("Your Skyrim is $it. This app plays ${GameFolder.SUPPORTED_VERSION}.") }
+        if (!job.folder.isDirectory && !job.folder.mkdirs()) throw IOException("Can't make the download folder. Is the card in?")
+        val key = ModManager.apiKey() ?: throw IOException("Sign in to Nexus Mods first (GET MODS)")
+        val slug = job.url.removePrefix(NEXUS); val revision = job.about.getProperty("version")
+        val download = downloader()
+        val unpack = WjUnpack(LibArchive)
+
+        val parts = File(home(), "collection/$slug-$revision"); val complete = File(parts, ".complete")
+        if (!complete.isFile) {
+            show(job, "GETTING THE COLLECTION")
+            val file = File(job.folder, "${job.name} revision $revision.collection")
+            if (!file.isFile) {
+                val link = NexusApi.collectionLink(key, NexusApi.collectionRevision(slug, revision.toInt(), true, key).link)
+                download.fetch(WjArchive(0, file.name, 0, WjSource("Http", mapOf("Url" to link)), md5 = ""), file) { show(job, "GETTING THE COLLECTION", "${gb(it)} GB") }
+                LinkedList.settle(file)
+            }
+            File(home(), "collection").deleteRecursively()
+            val work = File(parts, ".work").apply { mkdirs() }
+            try {
+                unpack.extract(file, work, { true }) { n, f ->
+                    if (halted()) throw WjInstaller.Stopped()
+                    if (n.split('/').any { it == ".." }) throw IOException("unsafe path in the collection")
+                    File(parts, n).let { to -> to.parentFile?.mkdirs(); if (!f.renameTo(to)) f.copyTo(to, overwrite = true) }
+                }
+            } catch (e: WjInstaller.Stopped) { throw e } catch (e: Exception) { file.delete(); throw IOException("The collection's file is damaged. Carry on to get it again. (${e.message})", e) }
+            work.deleteRecursively(); complete.writeText("")
+        }
+        show(job, "READING THE COLLECTION")
+        val c = File(parts, "collection.json").takeIf { it.isFile }?.reader()?.use(::NxCollection) ?: throw IOException("The collection's file has no mod list in it")
+        if (c.domain.isNotEmpty() && !c.domain.equals(NexusApi.GAME_DOMAIN, true)) throw IOException("This collection is for another game (${c.domain})")
+
+        // SKSE and Address Library only work with the Skyrim they're made for, so this Skyrim's are used, whatever the author had.
+        val skse = runBlocking { NexusApi.files(SKSE) }.let(ModManager::skseFile)
+        if (skse != null) c.mods.firstOrNull { it.modId == SKSE.toLong() }?.let { if (it.fileId != skse.fileId.toLong()) it.replace(skse.fileId.toLong(), skse.sizeBytes) } ?: c.add("Skyrim Script Extender", SKSE, skse.fileId, skse.sizeBytes)
+        val fits = c.madeFor.any { it.startsWith(GameFolder.SUPPORTED_VERSION) }
+        if (!fits) c.mods.filter { it.modId == ADDRESS_LIBRARY.toLong() }.forEach { m -> runBlocking { NexusApi.files(ADDRESS_LIBRARY) }.let(GameVersionFit::bestFile)?.let { if (it.fileId.toLong() != m.fileId) m.replace(it.fileId.toLong(), it.sizeBytes) } }
+
+        val optional = job.about.getProperty("optional").orEmpty().split('\n').toSet()
+        val skipped = job.about.getProperty("skip").orEmpty().split(' ').toSet()
+        val archives = c.mods.associateWith { it.archive() }
+        fun id(m: NxMod) = java.lang.Long.toHexString(archives.getValue(m).hash)
+        val selected = c.mods.filter { (!it.optional || it.key in optional) && id(it) !in skipped }
+        val found = ConcurrentHashMap<Long, File>()
+        val store = LinkedList.storeNamed(app.filesDir, job.name)
+        val installer = NxInstaller(c, selected, store, game, parts, unpack, ModManager::mapArchive, { found[archives.getValue(it).hash] }, ::halted) { i, n, name -> show(job, "INSTALLING MOD ${i + 1} OF $n", name, i.toFloat() / n) }
+        val todo = installer.todo()
+
+        val wanted = todo.filter { it.from != "bundle" }.map { archives.getValue(it) }.distinctBy { it.hash }
+        val names = wanted.associateWith { File(job.folder, WjDownload.fileName(it, wanted)) }
+        val others = listOf(job.folder, Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), File(game, "SkyrimAYN/downloads"))
+            .flatMap { it.listFiles().orEmpty().toList() }.filter { it.isFile }.groupBy { it.length() }
+        for ((i, a) in wanted.withIndex()) {
+            if (halted()) throw WjInstaller.Stopped()
+            // Only an MD5 can tell that a file of another name is the right one.
+            (listOf(names.getValue(a), File(job.folder, java.lang.Long.toHexString(a.hash) + "-" + names.getValue(a).name)) + if (a.md5.isNullOrEmpty()) emptyList() else others[a.size].orEmpty()).firstOrNull { hashes.matches(it, a) }?.let { found[a.hash] = it }
+            if (i % 20 == 0) show(job, "CHECKING DOWNLOADS", "$i of ${wanted.size}", i.toFloat() / wanted.size)
+        }
+        val missing = wanted.filter { !found.containsKey(it.hash) }
+        val toGet = missing.sumOf { (it.size - File(names.getValue(it).path + ".part").length()).coerceAtLeast(0) }
+        // A collection doesn't say how big its mods are unpacked: about 1.7 times as much, and one mod is there twice while it's installed.
+        val toBuild = todo.sumOf { it.size } / 10 * 17 + (todo.maxOfOrNull { it.size } ?: 0) * 2 + (1L shl 30)
+        val same = LinkedList.sameVolume(job.folder, app.filesDir)
+        space("The download folder", toGet + (1L shl 30) + if (same) toBuild else 0, job.folder.usableSpace)
+        if (!same) space("The Thor's internal storage", toBuild, app.filesDir.usableSpace)
+
+        val byHand = get(job, download, missing, names, found)
+        if (byHand.isNotEmpty()) {
+            val about = todo.associateBy { archives.getValue(it).hash }
+            _state.value = State(job.title, Phase.BY_HAND, "${byHand.size} FILES NEED YOU", byHand = byHand.map { h -> h.copy(note = about[h.hash]?.instructions.orEmpty(), page = h.page.ifEmpty { job.about.getProperty("website").orEmpty() }) }, canSkip = true)
+            return
+        }
+
+        show(job, "INSTALLING")
+        LinkedList.begin(app.filesDir, job.name, "collection", update = true)
+        installer.run()
+        val old = File(store, "mods").walkTopDown().filter { it.isFile && it.name.endsWith(".dll", true) && it.parentFile?.name.equals("plugins", true) && SksePlugins.isOldBuild(it) }.map { it.name }.distinct().toList()
+        val notes = ArrayList<String>()
+        if (old.isNotEmpty()) notes += "Made for an older Skyrim, so switched off while you play: ${old.joinToString()}"
+        val left = c.mods.filter { id(it) in skipped }
+        if (left.isNotEmpty()) notes += "Left out by you: ${left.joinToString { it.name }}"
+        notes += installer.notes
+        val said = listOf(NexusApi.bbcodeToText(c.instructions)) + selected.filter { it.instructions.isNotBlank() }.map { "${it.name}: ${it.instructions}" }
+        File(store, NOTES).writeText((said.flatMap { it.lines() } + notes).filter { it.isNotBlank() }.joinToString("\n"))
+        File(store, ABOUT).writer().use { job.about.store(it, null) }
+        runCatching { ListFixes.update(app.filesDir, URL(ListFixes.MANIFEST).openConnection().run { connectTimeout = 15_000; readTimeout = 15_000; getInputStream().bufferedReader().use { it.readText() } }) }
+        _updates.value = _updates.value - job.name
+        LinkedList.finish(app.filesDir, job.name)
+        jobFile().delete()
+        File(home(), "collection").deleteRecursively()
+        _state.value = State(job.title, Phase.READY, "READY", store = store, lines = notes)
+    }
+
+    /** Goes on without the files that are still waiting for the player (collections only: a Wabbajack list needs every file). */
+    fun skipWaiting(context: Context) {
+        val s = _state.value ?: return; val p = job()?.about ?: return
+        if (working || s.phase != Phase.BY_HAND || !s.canSkip) return
+        p.setProperty("skip", (p.getProperty("skip").orEmpty().split(' ') + s.byHand.map { java.lang.Long.toHexString(it.hash) }).filter { it.isNotEmpty() }.distinct().joinToString(" "))
+        jobFile().writer().use { p.store(it, null) }
+        ModManager.cancelFreeConfirm()
+        resume(context)
+    }
+
     private fun space(where: String, need: Long, free: Long) { if (free < need) throw IOException("$where needs ${gb(need)} GB free and has ${gb(free)} GB") }
 
     private const val BANS = "https://raw.githubusercontent.com/wabbajack-tools/opt-out-lists/master/Bans.yml"
@@ -410,8 +562,8 @@ object Wabbajack {
         return hand.toList()
     }
 
-    private fun byHand(a: WjArchive, page: String) = a.source.run { if (type == "Nexus") Hand(a.hash, a.name, a.size, page, WjDownload.domain(text("GameName").ifEmpty { text("Game") }), long("ModID"), long("FileID"))
-        else Hand(a.hash, a.name, a.size, page, null, 0, 0) }
+    private fun byHand(a: WjArchive, page: String) = a.source.run { if (type == "Nexus") Hand(a.hash, a.name, a.size, page, WjDownload.domain(text("GameName").ifEmpty { text("Game") }), long("ModID"), long("FileID"), a.md5)
+        else Hand(a.hash, a.name, a.size, page, null, 0, 0, a.md5) }
 
     private fun onWabbajack(url: String) = "authored-files.wabbajack.org" in url || ".b-cdn.net" in url || "build.wabbajack.org/authored_files/download/" in url
     private fun listAddress(url: String) = url.replace("https://build.wabbajack.org/authored_files/download/", "https://authored-files.wabbajack.org/")
@@ -438,7 +590,7 @@ object Wabbajack {
                 for (f in listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder).flatMap { it.listFiles().orEmpty().toList() }) {
                     val h = waiting[f.length()] ?: continue
                     val key = "${f.path}|${f.lastModified()}"
-                    if (!f.isFile || seen.put(key, f.length()) != null || runCatching { hashes.of(f) }.getOrNull() != h.hash) continue
+                    if (!f.isFile || seen.put(key, f.length()) != null || runCatching { hashes.matches(f, WjArchive(h.hash, h.name, h.size, WjSource("", emptyMap()), h.md5?.ifEmpty { null })) }.getOrDefault(false).not()) continue
                     _state.update { s -> if (s?.phase != Phase.BY_HAND || h !in s.byHand) s else s.copy(byHand = s.byHand - h, title = "${s.byHand.size - 1} FILES NEED YOU") }
                 }
                 if (running.get() == 0 && _state.value?.let { it.phase == Phase.BY_HAND && it.byHand.isEmpty() } == true) { resume(app); return@launch }
@@ -468,7 +620,7 @@ object Wabbajack {
         if (!askNext()) ModManager.cancelFreeConfirm()
         scope.launch {
             try {
-                val a = WjArchive(h.hash, h.name, h.size, WjSource("Nexus", mapOf("GameName" to h.domain, "ModID" to "$mod", "FileID" to "$file")))
+                val a = WjArchive(h.hash, h.name, h.size, WjSource("Nexus", mapOf("GameName" to h.domain, "ModID" to "$mod", "FileID" to "$file")), h.md5)
                 val to = File(job.folder, java.lang.Long.toHexString(h.hash) + "-" + WjDownload.fileName(a, listOf(a)))
                 hashes.put(to, downloader(link()).fetch(a, to).also { LinkedList.settle(to) })
             } catch (e: Exception) {

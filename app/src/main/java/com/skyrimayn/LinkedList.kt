@@ -110,6 +110,29 @@ object LinkedList {
     fun enabledMods(modlist: List<String>): List<String> =
         modlist.map { it.trim() }.filter { it.startsWith("+") }.map { it.drop(1) }.filterNot { it.endsWith("_separator", true) }.reversed()
 
+    fun disabledMods(modlist: List<String>): List<String> =
+        modlist.map { it.trim() }.filter { it.startsWith("-") }.map { it.drop(1) }.filterNot { it.endsWith("_separator", true) }.reversed()
+
+    /** The profile's mods that are in the app's storage and whether they're on, the one that wins a conflict first. */
+    fun mods(s: Setup): List<Pair<String, Boolean>> {
+        val here = File(s.source, "mods").list().orEmpty().map { it.lowercase() }.toSet()
+        return File(s.profileDir, "modlist.txt").readLines().map { it.trim() }.filter { (it.startsWith("+") || it.startsWith("-")) && !it.endsWith("_separator", true) && it.drop(1).lowercase() in here }.map { it.drop(1) to it.startsWith("+") }
+    }
+
+    /** Switches mods of the profile on or off. Plugins of a mod that goes on join the end of the load order, as in Mod Organizer. Needs a [build]. */
+    fun setMods(s: Setup, on: Map<String, Boolean>) {
+        val want = on.mapKeys { it.key.lowercase() }
+        val list = File(s.profileDir, "modlist.txt"); val text = list.readText()
+        val now = mods(s).associate { it.first.lowercase() to it.second }
+        list.writeText(text.split("\n").joinToString("\n") { l -> val t = l.trim(); if (t.isNotEmpty() && t[0] in "+-") want[t.drop(1).lowercase()]?.let { (if (it) "+" else "-") + l.trimStart().drop(1) } ?: l else l })
+        val new = want.filter { (n, y) -> y && now[n] == false }.keys
+        val added = File(s.source, "mods").listFiles().orEmpty().filter { it.name.lowercase() in new }.flatMap { it.list().orEmpty().toList() }.filter { it.substringAfterLast('.').lowercase() in setOf("esp", "esm", "esl") }
+        val plugins = File(s.profileDir, "plugins.txt"); val lines = if (plugins.isFile) plugins.readLines().filter { it.isNotBlank() } else emptyList()
+        val names = added.map { it.lowercase() }.toSet()
+        val known = lines.map { it.trim().removePrefix("*").lowercase() }.toSet()
+        if (added.isNotEmpty()) plugins.writeText((lines.map { l -> if (l.trim().lowercase() in names) "*" + l.trim() else l } + added.filter { it.lowercase() !in known }.map { "*$it" }).joinToString("\r\n", postfix = "\r\n"))
+    }
+
     /**
      * Which of the player's own Data files a list with its own game folder uses. They aren't stored with the list; and
      * the player's other Data files (Creations the list doesn't have) must not reach the game, as in Mod Organizer.

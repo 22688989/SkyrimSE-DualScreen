@@ -48,10 +48,10 @@ object NexusApi {
     private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val json = "application/json".toMediaType()
 
-    private fun gql(query: String, variables: JSONObject): JSONObject {
+    private fun gql(query: String, variables: JSONObject, key: String? = null): JSONObject {
         val body = JSONObject().put("query", query).put("variables", variables).toString().toRequestBody(json)
         val req = Request.Builder().url(GRAPHQL).post(body)
-            .header("User-Agent", "SkyrimSE-DualScreen/1.0").header("Application-Name", "SkyrimSE-DualScreen").header("Application-Version", "1.0").build()
+            .header("User-Agent", "SkyrimSE-DualScreen/1.0").header("Application-Name", "SkyrimSE-DualScreen").header("Application-Version", "1.0").apply { key?.let { header("apikey", it) } }.build()
         http.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw IOException("Nexus said ${r.code}")
@@ -154,6 +154,55 @@ object NexusApi {
     /** A direct link to any game's file: for Premium accounts, or with the [nxm] key and expiry a free account was given. */
     fun link(key: String, domain: String, modId: Long, fileId: Long, nxm: Pair<String, String>? = null): String =
         JSONArray(v1("games/$domain/mods/$modId/files/$fileId/download_link.json" + nxm?.let { "?key=${it.first}&expires=${it.second}" }.orEmpty(), key)).getJSONObject(0).getString("URI")
+
+    // ---------------------------------------------------------------- collections (the same calls as Vortex and node-nexus-api)
+
+    data class Collection(val slug: String, val name: String, val author: String, val summary: String, val image: String, val endorsements: Int, val downloads: Int, val adult: Boolean, val mods: Int, val size: Long)
+    data class CollectionMod(val key: String, val name: String, val size: Long, val optional: Boolean)
+    data class CollectionRevision(val about: Collection, val revision: Int, val link: String, val madeFor: List<String>, val mods: List<CollectionMod>)
+    enum class CollectionSort(val label: String, val field: String) { POPULAR("POPULAR", "endorsements"), DOWNLOADS("MOST DOWNLOADED", "downloads"), NEWEST("NEWEST", "createdAt"), RATED("BEST RATED LATELY", "recentRating") }
+
+    private const val COLLECTION_FIELDS = "slug name summary endorsements totalDownloads tileImage { url } user { name }"
+    private fun JSONObject.text(k: String) = if (isNull(k)) "" else optString(k)
+    private fun collection(o: JSONObject, revision: JSONObject?) = Collection(o.text("slug"), o.text("name"), o.optJSONObject("user")?.text("name").orEmpty(), o.text("summary").trim(), o.optJSONObject("tileImage")?.text("url").orEmpty(),
+        o.optInt("endorsements"), o.optInt("totalDownloads"), revision?.text("adultContent") == "true", revision?.optInt("modCount") ?: 0, revision?.text("totalSize")?.toDoubleOrNull()?.toLong() ?: 0L)
+
+    /** One page of collections and how many there are. */
+    suspend fun collections(search: String, sort: CollectionSort, offset: Int, count: Int = 20, adult: Boolean = false, key: String? = null): Pair<List<Collection>, Int> = withContext(Dispatchers.IO) {
+        fun equal(v: Any) = JSONArray().put(JSONObject().put("op", "EQUALS").put("value", v))
+        val filter = JSONObject().put("op", "AND").put("gameDomain", equal(GAME_DOMAIN)).put("collectionStatus", equal("listed"))
+        if (!adult) filter.put("adultContent", equal(false))
+        if (search.isNotBlank()) filter.put("generalSearch", JSONArray().put(JSONObject().put("op", "WILDCARD").put("value", search.trim())))
+        val d = gql("query(\$count: Int, \$offset: Int, \$filter: CollectionsSearchFilter, \$sort: [CollectionsSearchSort!]) { collectionsV2(count: \$count, offset: \$offset, filter: \$filter, sort: \$sort) { totalCount nodes { $COLLECTION_FIELDS latestPublishedRevision { adultContent modCount totalSize } } } }",
+            JSONObject().put("count", count).put("offset", offset).put("filter", filter).put("sort", JSONArray().put(JSONObject().put(sort.field, JSONObject().put("direction", "DESC")))), key)
+        val c = d.optJSONObject("collectionsV2") ?: throw IOException("Nexus didn't send any collections")
+        val nodes = c.getJSONArray("nodes")
+        List(nodes.length()) { i -> nodes.getJSONObject(i).let { collection(it, it.optJSONObject("latestPublishedRevision")) } } to c.optInt("totalCount")
+    }
+
+    /** One collection with its mods; [revision] 0 is the newest. */
+    fun collectionRevision(slug: String, revision: Int, adult: Boolean, key: String?): CollectionRevision {
+        val vars = JSONObject().put("slug", slug).put("adult", adult)
+        if (revision > 0) vars.put("revision", revision)
+        val d = gql("query(\$slug: String!, \$adult: Boolean${if (revision > 0) ", \$revision: Int!" else ""}) { collectionRevision(slug: \$slug, viewAdultContent: \$adult${if (revision > 0) ", revision: \$revision" else ""}) { " +
+            "revisionNumber downloadLink adultContent modCount totalSize gameVersions { reference } collection { $COLLECTION_FIELDS } modFiles { fileId optional file { fileId name sizeInBytes mod { modId name } } } externalResources { name optional } } }", vars, key)
+        val r = d.optJSONObject("collectionRevision") ?: throw IOException("Nexus doesn't show that collection. It may be gone, or only for adults: see Adult mods in the settings.")
+        fun <T> all(k: String, o: JSONObject, f: (JSONObject) -> T?): List<T> = o.optJSONArray(k).let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.let(f) } }
+        val mods = all("modFiles", r) { m -> m.optJSONObject("file")?.let { f -> f.optJSONObject("mod").let { mod -> CollectionMod("${mod?.optLong("modId") ?: 0}:${f.optLong("fileId")}", mod?.text("name").orEmpty().ifBlank { f.text("name") }, f.text("sizeInBytes").toDoubleOrNull()?.toLong() ?: 0L, m.optBoolean("optional")) } } } +
+            all("externalResources", r) { CollectionMod(it.text("name"), it.text("name"), 0, it.optBoolean("optional")) }
+        return CollectionRevision(collection(r.optJSONObject("collection") ?: JSONObject().put("slug", slug).put("name", slug), r), r.optInt("revisionNumber"), r.text("downloadLink"), all("gameVersions", r) { it.text("reference") }, mods)
+    }
+
+    /** The address of a collection's own file (its mod list, the author's choices and patches), from [CollectionRevision.link]. */
+    fun collectionLink(key: String, link: String): String {
+        val req = Request.Builder().url(if (link.startsWith("http")) link else "https://api.nexusmods.com/" + link.trimStart('/')).header("apikey", key)
+            .header("Application-Name", "SkyrimSE-DualScreen").header("Application-Version", "1.0").build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException(if (r.code == 401) "That API key wasn't accepted" else "Nexus said ${r.code}")
+            val j = JSONObject(r.body!!.string())
+            return (j.optJSONArray("download_links")?.optJSONObject(0) ?: j.optJSONObject("download_link"))?.text("URI")?.takeIf { it.startsWith("http") } ?: throw IOException("Nexus gave no address for the collection")
+        }
+    }
 
     /** The page where a free member confirms a file; it answers with an nxm:// link. */
     fun freeDownloadPage(modId: Int, fileId: Int, domain: String = GAME_DOMAIN) =
