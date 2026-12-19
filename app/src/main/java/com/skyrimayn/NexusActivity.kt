@@ -659,7 +659,7 @@ private fun FreeConfirmPanel(c: ModManager.FreeConfirm) {
                             }
                         }
                         setDownloadListener { url, ua, cd, mime, _ ->
-                            if (DroidJack.take(c.mod.modId.toLong(), c.file.fileId.toLong()) { url }) return@setDownloadListener
+                            if (ModJack.take(c.mod.modId.toLong(), c.file.fileId.toLong()) { url }) return@setDownloadListener
                             ModManager.cancelFreeConfirm()
                             ModManager.download(url, cd, mime, CookieManager.getInstance().getCookie(url), ua, fileName = c.file.fileName)
                         }

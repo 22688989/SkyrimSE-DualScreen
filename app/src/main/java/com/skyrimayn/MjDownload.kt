@@ -8,7 +8,7 @@ import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /** Keeps all downloads together below [limit] bytes a second (0: no limit). */
-internal class DjPace(private val sleep: (Long) -> Unit = { Thread.sleep(it) }, private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val limit: () -> Long) {
+internal class MjPace(private val sleep: (Long) -> Unit = { Thread.sleep(it) }, private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val limit: () -> Long) {
     private var free = 0L
     fun took(bytes: Int) {
         val l = limit(); if (l <= 0) return
@@ -21,7 +21,7 @@ internal class DjPace(private val sleep: (Long) -> Unit = { Thread.sleep(it) }, 
  * Fetches a list's archives. A file downloads to "<name>.part" and only gets its name once its hash is right; a .part
  * left by a stop is carried on. Nexus links come from [nexusLink] (Premium members only; null otherwise).
  */
-internal class DjDownload(
+internal class MjDownload(
     private val nexusLink: (domain: String, mod: Long, file: Long) -> String?,
     private val stopped: () -> Boolean = { false },
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
@@ -36,12 +36,12 @@ internal class DjDownload(
     class Wrong : IOException("Downloaded, but it isn't the file the list expects")
     class Http(val code: Int, val wait: Long) : IOException(if (code == 429) "The site asked to slow down" else "The site said $code")
 
-    fun fetch(a: DjArchive, to: File, onBytes: (Long) -> Unit = {}): Long {
+    fun fetch(a: MjArchive, to: File, onBytes: (Long) -> Unit = {}): Long {
         val part = File(to.path + ".part")
         var tries = 0
         var wrong = 0
         while (true) {
-            if (stopped()) throw DjInstaller.Stopped()
+            if (stopped()) throw MjInstaller.Stopped()
             try {
                 val s = a.source
                 val hash = when (s.type) {
@@ -61,7 +61,7 @@ internal class DjDownload(
             } catch (e: Exception) {
                 val text = e.message.orEmpty()
                 when {
-                    e is ByHand || e is Final || e is DjInstaller.Stopped || e is InterruptedException -> throw e
+                    e is ByHand || e is Final || e is MjInstaller.Stopped || e is InterruptedException -> throw e
                     "ENOSPC" in text || "No space left" in text -> throw Final("The download folder is full")
                     "EFBIG" in text || "File too large" in text -> { part.delete(); throw Final("This card can't hold files over 4 GB. Format it as exFAT and try again.") }
                     "EROFS" in text || "EACCES" in text || "Permission denied" in text -> throw Final("Can't write to the download folder")
@@ -104,7 +104,7 @@ internal class DjDownload(
                 c.inputStream.use { s ->
                     val b = ioBuffer()
                     while (true) {
-                        if (stopped()) throw DjInstaller.Stopped()
+                        if (stopped()) throw MjInstaller.Stopped()
                         val n = s.read(b); if (n < 0) break
                         f.write(b, 0, n); hash.update(b, 0, n); at += n; onBytes(at); pace(n)
                         if (at > size) { f.setLength(0); throw IOException("The site sent a different file") }
@@ -121,30 +121,30 @@ internal class DjDownload(
         var base = url.trimEnd('/')
         for ((old, new) in MOVED) base = base.replace("://$old/", "://$new/")
         val about = open("$base/definition.json.gz").let { c -> try { GZIPInputStream(c.inputStream).bufferedReader().use { JsonPull(it).value() } } finally { c.disconnect() } } as Map<*, *>
-        @Suppress("UNCHECKED_CAST") val parts = (about["Parts"] as List<Map<*, *>>).sortedBy { DjList.long(it["Offset"]) }
+        @Suppress("UNCHECKED_CAST") val parts = (about["Parts"] as List<Map<*, *>>).sortedBy { MjList.long(it["Offset"]) }
         val whole = XxHash64()
         RandomAccessFile(part, "rw").use { f ->
             for (p in parts) {
-                val size = DjList.long(p["Size"]).toInt(); val offset = DjList.long(p["Offset"]); val want = DjList.hash(p["Hash"])
+                val size = MjList.long(p["Size"]).toInt(); val offset = MjList.long(p["Offset"]); val want = MjList.hash(p["Hash"])
                 if (f.length() >= offset + size) {   // from an earlier try
                     val b = ByteArray(size); f.seek(offset); f.readFully(b)
                     if (XxHash64.of(b) == want) { whole.update(b, 0, size); onBytes(offset + size); continue }
                 }
                 var tries = 0
                 while (true) {
-                    if (stopped()) throw DjInstaller.Stopped()
+                    if (stopped()) throw MjInstaller.Stopped()
                     try {
                         val b = open("$base/parts/${p["Index"]}").let { c -> try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() } }
                         if (b.size != size || XxHash64.of(b) != want) throw IOException("Part ${p["Index"]} arrived damaged")
                         f.seek(offset); f.write(b); whole.update(b, 0, size); onBytes(offset + size); pace(size)
                         break
                     } catch (e: IOException) {
-                        if (++tries > 5 || e is DjInstaller.Stopped || "ENOSPC" in e.message.orEmpty() || "EFBIG" in e.message.orEmpty()) throw e
+                        if (++tries > 5 || e is MjInstaller.Stopped || "ENOSPC" in e.message.orEmpty() || "EFBIG" in e.message.orEmpty()) throw e
                         pause(1000L shl tries)
                     }
                 }
             }
-            f.setLength(DjList.long(about["Size"]))
+            f.setLength(MjList.long(about["Size"]))
         }
         return whole.digest()
     }
@@ -162,7 +162,7 @@ internal class DjDownload(
         fun domain(game: String) = when (game) { "ModdingTools" -> "site"; "SkyrimVR" -> "skyrimspecialedition"; else -> game.lowercase() }
 
         /** The web page to get [a] from, or null when there is none. */
-        fun page(a: DjArchive): String? = a.source.run { when (type) {
+        fun page(a: MjArchive): String? = a.source.run { when (type) {
             "Nexus" -> "https://www.nexusmods.com/${domain(text("GameName").ifEmpty { text("Game") })}/mods/${long("ModID")}?tab=files&file_id=${long("FileID")}"
             "GoogleDrive" -> "https://drive.google.com/uc?id=${text("Id")}&export=download"
             "LoversLabOAuth", "LoversLab" -> "https://www.loverslab.com/files/file/${long("IPS4Mod")}/"
@@ -173,7 +173,7 @@ internal class DjDownload(
         } }
 
         /** A name safe on SD cards, and unique in the list. */
-        fun fileName(a: DjArchive, all: Collection<DjArchive>): String {
+        fun fileName(a: MjArchive, all: Collection<MjArchive>): String {
             val safe = a.name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().trimEnd('.').ifEmpty { "file" }.let { if (it.length > 180) it.take(90) + "~" + it.takeLast(80) else it }
             if (all.count { it.name.equals(a.name, true) } < 2) return safe
             return java.lang.Long.toHexString(a.hash) + "-" + safe

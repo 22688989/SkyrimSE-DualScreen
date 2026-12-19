@@ -23,12 +23,12 @@ import com.skydoves.landscapist.coil.CoilImage
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Finding a Nexus collection, choosing its optional mods, and where its downloads go. DroidJack does the rest. */
+/** Finding a Nexus collection, choosing its optional mods, and where its downloads go. ModJack does the rest. */
 @Composable
 internal fun CollectionGet(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val asked by DroidJack.askedCollection.collectAsState()
+    val asked by ModJack.askedCollection.collectAsState()
     val account by ModManager.account.collectAsState()
     val values by LauncherSettings.values.collectAsState()
     var search by remember { mutableStateOf("") }
@@ -46,20 +46,20 @@ internal fun CollectionGet(onBack: () -> Unit) {
         val from = if (more) found.size else 0
         if (!more) { found = emptyList(); total = -1 }
         problem = null
-        scope.launch { runCatching { DroidJack.collections(search, sort, from) }.onSuccess { (l, n) -> found = (found.take(from) + l).distinctBy { it.slug }; total = n }.onFailure { problem = it.message ?: "Nexus can't be reached" } }
+        scope.launch { runCatching { ModJack.collections(search, sort, from) }.onSuccess { (l, n) -> found = (found.take(from) + l).distinctBy { it.slug }; total = n }.onFailure { problem = it.message ?: "Nexus can't be reached" } }
     }
     fun open(slug: String, revision: Int) {
         problem = "Opening the collection…"
-        scope.launch { runCatching { DroidJack.collection(slug, revision) }.onSuccess { problem = null; optional = emptySet(); choosing = false; picked = it }.onFailure { problem = it.message ?: "Nexus can't be reached" } }
+        scope.launch { runCatching { ModJack.collection(slug, revision) }.onSuccess { problem = null; optional = emptySet(); choosing = false; picked = it }.onFailure { problem = it.message ?: "Nexus can't be reached" } }
     }
     /** A pasted address opens that collection. */
     fun go() { typing = false; val a = NxCollection.address(search); if (a != null) { search = ""; open(a.first, a.second) } else look(false) }
     LaunchedEffect(Unit) { if (asked == null) look(false) }
-    LaunchedEffect(asked) { asked?.let { (slug, revision) -> DroidJack.collectionShown(); open(slug, revision) } }
+    LaunchedEffect(asked) { asked?.let { (slug, revision) -> ModJack.collectionShown(); open(slug, revision) } }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val folder = uri?.let(GameFolder::pathFromTreeUri)
-        if (folder != null && entry != null) { onBack(); DroidJack.startCollection(context, entry, File(folder), optional) }
+        if (folder != null && entry != null) { onBack(); ModJack.startCollection(context, entry, File(folder), optional) }
     }
 
     if (entry != null && choosing) { OptionalMods(entry, optional, onBack = { choosing = false }) { optional = it; choosing = false }; return }
@@ -78,7 +78,7 @@ internal fun CollectionGet(onBack: () -> Unit) {
         if (account == null) Note("Sign in to Nexus Mods first (GET MODS).")
         else {
             Note("${entry.mods.size - extra.size + optional.size} mods. They install to internal storage (roughly ${gb(size / 10 * 17)}). Where should the downloads go (${gb(size)})? They can be deleted once the collection works.", 6)
-            DroidJack.places(context).forEach { p -> EntryRow(p.label, "${gb(p.free)} FREE") { onBack(); DroidJack.startCollection(context, entry, p.folder, optional) } }
+            ModJack.places(context).forEach { p -> EntryRow(p.label, "${gb(p.free)} FREE") { onBack(); ModJack.startCollection(context, entry, p.folder, optional) } }
             EntryRow("ANOTHER FOLDER", "CHOOSE") { folderPicker.launch(null) }
             for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
             if (account?.premium != true) Note("Without Nexus Premium, Nexus asks you to press SLOW DOWNLOAD for each file.")

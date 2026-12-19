@@ -87,7 +87,7 @@ object BugReport {
         LauncherSettings.values.value.toSortedMap().forEach { (k, v) -> appendLine("$k = $v") }
         appendLine()
         LinkedList.active(ctx.filesDir)?.let { l ->
-            appendLine("Wabbajack list: ${l.name} ${DroidJack.about(l.source)?.version.orEmpty()}, profile ${l.profile}")
+            appendLine("Wabbajack list: ${l.name} ${ModJack.about(l.source)?.version.orEmpty()}, profile ${l.profile}")
             runCatching { LinkedList.enabledMods(File(l.profileDir, "modlist.txt").readLines()) }.getOrNull()?.let { m -> appendLine("  ${m.size} mods in use"); m.forEach { appendLine("  $it") } }
             if (LinkedList.lastMissing.isNotEmpty()) appendLine("  Without a folder: ${LinkedList.lastMissing.joinToString()}")
             appendLine()

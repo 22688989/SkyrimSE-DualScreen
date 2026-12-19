@@ -10,8 +10,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
-/** Updating, checking and repairing an installed list, on the small list of [DjInstallTest]. */
-class DjUpdateTest : DjInstallTest() {
+/** Updating, checking and repairing an installed list, on the small list of [MjInstallTest]. */
+class MjUpdateTest : MjInstallTest() {
     /** Another .wabbajack file, with its list and Mod Organizer settings changed as text. */
     private fun changed(name: String, ini: (String) -> String = { it }, list: (String) -> String): File = File(downloads, name).also { out ->
         ZipFile(listFile).use { z -> ZipOutputStream(out.outputStream()).use { o -> for (e in z.entries()) {
@@ -19,9 +19,9 @@ class DjUpdateTest : DjInstallTest() {
             o.putNextEntry(ZipEntry(e.name)); o.write(when (e.name) { "modlist" -> list(b.toString(Charsets.UTF_8)).toByteArray(); "i1" -> ini(b.toString(Charsets.UTF_8)).toByteArray(); else -> b })
         } } }
     }
-    private fun install(files: File, file: File, version: String): Pair<DjPlan, Set<String>> {
-        val list = DjList(file)
-        val plan = DjPlan(list, LinkedList.storeNamed(files, "Small"), LinkedList.keeps(files, "Small", version))
+    private fun install(files: File, file: File, version: String): Pair<MjPlan, Set<String>> {
+        val list = MjList(file)
+        val plan = MjPlan(list, LinkedList.storeNamed(files, "Small"), LinkedList.keeps(files, "Small", version))
         val needed = list.archives.values.map { it.name }.toSet()
         val store = LinkedList.begin(files, "Small", version, update = true)
         plan.removeOld()
@@ -41,7 +41,7 @@ class DjUpdateTest : DjInstallTest() {
         File(store, "mods/First/MCM").mkdirs(); File(store, "mods/First/MCM/settings.ini").writeText("mine")
         File(store, "profiles/Deck/saves").mkdirs(); File(store, "profiles/Deck/saves/a.ess").writeText("save")
         val bsa = File(store, "mods/First/List.bsa").apply { setLastModified(1_000_000_000_000) }
-        DjRecord.of(store).also { r -> val k = DjRecord.key("mods/First/List.bsa"); val o = r.rows.getValue(k); r.rows[k] = DjRecord.Row(o.asked, o.onDisk, o.size, bsa.lastModified()); r.save() }
+        MjRecord.of(store).also { r -> val k = MjRecord.key("mods/First/List.bsa"); val o = r.rows.getValue(k); r.rows[k] = MjRecord.Row(o.asked, o.onDisk, o.size, bsa.lastModified()); r.save() }
         // New version: one file renamed, the rest the same.
         val next = changed("next.wabbajack") { it.replace("mods\\\\Second\\\\deep.txt", "mods\\\\Second\\\\deeper.txt") }
         assertEquals(setOf("A.zip"), install(files, next, "3").second)
@@ -54,28 +54,28 @@ class DjUpdateTest : DjInstallTest() {
     @Test fun findsAndRepairsDamage() {
         val files = tmp.newFolder("files"); install(files, listFile, "1")
         val store = LinkedList.storeNamed(files, "Small")
-        val good = DjCheck.run(store)!!
+        val good = MjCheck.run(store)!!
         assertTrue(good.ok); assertTrue(good.checked >= 8)
         File(store, "mods/First/List.esp").let { f -> f.writeBytes(f.readBytes().also { it[10] = 99 }) }
         File(store, "mods/Second/Meshes/a2.nif").delete()
-        val r = DjCheck.run(store)!!
+        val r = MjCheck.run(store)!!
         assertEquals(listOf("mods/First/List.esp"), r.bad); assertEquals(1, r.missing)
         val (plan, _) = install(files, listFile, "1")
         assertTrue(plan.keptFiles > 5)
-        assertTrue(DjCheck.run(store)!!.ok)
+        assertTrue(MjCheck.run(store)!!.ok)
         assertEquals("mesh", File(store, "mods/Second/Meshes/a2.nif").readText())
-        assertNull(DjCheck.run(tmp.newFolder("another")))
+        assertNull(MjCheck.run(tmp.newFolder("another")))
     }
 
     @Test fun anUpdateThatStopsCarriesOn() {
         val files = tmp.newFolder("files"); install(files, listFile, "1")
         val next = changed("next.wabbajack") { it.replace("mods\\\\Second\\\\deep.txt", "mods\\\\Second\\\\deeper.txt").replace("mods\\\\First\\\\meshes", "mods\\\\First\\\\meshes2") }
-        val list = DjList(next); val plan = DjPlan(list, LinkedList.storeNamed(files, "Small"), true)
+        val list = MjList(next); val plan = MjPlan(list, LinkedList.storeNamed(files, "Small"), true)
         val store = LinkedList.begin(files, "Small", "2", update = true); plan.removeOld()
-        try { installer(list, store, stopAfter = 4, paths = plan.paths).run { plan.record() }; org.junit.Assert.fail() } catch (e: DjInstaller.Stopped) {}
+        try { installer(list, store, stopAfter = 4, paths = plan.paths).run { plan.record() }; org.junit.Assert.fail() } catch (e: MjInstaller.Stopped) {}
         assertEquals(emptyList<File>(), LinkedList.stored(files))
         install(files, next, "2")
-        assertTrue(DjCheck.run(store)!!.ok)
+        assertTrue(MjCheck.run(store)!!.ok)
         assertEquals("mesh", File(store, "mods/First/meshes2/a.nif").readText()); assertFalse(File(store, "mods/First/meshes").exists())
         // A third version over a half-done second one starts clean.
         LinkedList.begin(files, "Small", "3", update = true)
@@ -86,7 +86,7 @@ class DjUpdateTest : DjInstallTest() {
     /** Librum keeps its game one folder deeper than "Stock Game". */
     @Test fun aGameFolderInsideAFolder() {
         val f = changed("nested.wabbajack", { it.replace("\\\\Stock Game", "\\\\Game\\\\Skyrim") }) { it.replace("Stock Game\\\\", "Game\\\\Skyrim\\\\") }
-        val l = DjList(f)
+        val l = MjList(f)
         assertEquals("Game/Skyrim", l.stock); assertEquals(listOf("Data/Own.bsa"), l.ownFiles.map { it.gamePath })
         val files = tmp.newFolder("files"); install(files, f, "1")
         val store = LinkedList.storeNamed(files, "Small")
@@ -108,7 +108,7 @@ class DjUpdateTest : DjInstallTest() {
     }
 
     @Test fun readsWhatTheListSaysAboutItself() {
-        val l = DjList(changed("about.wabbajack") { it.replace("\"GameType\"", "\"Author\":\"Me\",\"IsNSFW\":true,\"Readme\":\"https://r/\",\"GameType\"") })
+        val l = MjList(changed("about.wabbajack") { it.replace("\"GameType\"", "\"Author\":\"Me\",\"IsNSFW\":true,\"Readme\":\"https://r/\",\"GameType\"") })
         assertEquals("Me", l.author); assertTrue(l.adult); assertEquals("https://r/", l.readme); assertEquals("1.7.104.0", l.madeFor)
     }
 
@@ -123,6 +123,6 @@ class DjUpdateTest : DjInstallTest() {
 
     @Test fun modsThatAreOffCanBeInstalledToo() {
         val f = changed("off.wabbajack") { it.replace("mods\\\\Second\\\\deep.txt", "mods\\\\Off\\\\deep.txt") }
-        assertFalse(DjList(f).files.any { it.to.endsWith("deep.txt") }); assertTrue(DjList(f, everything = true).files.any { it.to.endsWith("deep.txt") })
+        assertFalse(MjList(f).files.any { it.to.endsWith("deep.txt") }); assertTrue(MjList(f, everything = true).files.any { it.to.endsWith("deep.txt") })
     }
 }

@@ -641,7 +641,7 @@ object ModManager {
     data class FreeConfirm(val mod: NexusApi.Mod, val file: NexusApi.ModFile, val domain: String = NexusApi.GAME_DOMAIN)
     private val _freeConfirm = MutableStateFlow<FreeConfirm?>(null)
     val freeConfirm: StateFlow<FreeConfirm?> = _freeConfirm
-    /** Asks a free member to confirm a file a Wabbajack list needs (see DroidJack.take for the answer). */
+    /** Asks a free member to confirm a file a Wabbajack list needs (see ModJack.take for the answer). */
     internal fun askFree(domain: String, modId: Int, fileId: Int, name: String) {
         _freeConfirm.value = FreeConfirm(NexusApi.Mod(modId, name, "", "", 0, 0, "", null, null, "", emptyList(), ""),
             NexusApi.ModFile(fileId, name, "", "", true, 0, name, 0, ""), domain)
@@ -1039,7 +1039,7 @@ object ModManager {
      * Needs the player's personal API key (nexusmods.com > Site preferences > API keys).
      */
     fun handleNxm(url: String): Boolean {
-        NxCollection.address(url)?.let { (slug, revision) -> _notice.value = DroidJack.openCollection(slug, revision); return true }
+        NxCollection.address(url)?.let { (slug, revision) -> _notice.value = ModJack.openCollection(slug, revision); return true }
         val m = Regex("^nxm://([^/]+)/mods/(\\d+)/files/(\\d+)", RegexOption.IGNORE_CASE).find(url) ?: return false
         val (game, modId, fileId) = m.destructured
         val q = Uri.parse(url)
@@ -1049,7 +1049,7 @@ object ModManager {
             return true
         }
         val given = q.getQueryParameter("key")?.let { k -> q.getQueryParameter("expires")?.let { k to it } }
-        if (DroidJack.take(modId.toLong(), fileId.toLong()) { NexusApi.link(key, game, modId.toLong(), fileId.toLong(), given) }) return true
+        if (ModJack.take(modId.toLong(), fileId.toLong()) { NexusApi.link(key, game, modId.toLong(), fileId.toLong(), given) }) return true
         scope.launch {
             try {
                 fun get(path: String): String {

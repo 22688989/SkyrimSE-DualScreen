@@ -195,7 +195,7 @@
         </activity>
         <!-- "Install" on Wabbajack's website. -->
         <activity
-            android:name="com.skyrimayn.DroidJackLinkActivity"
+            android:name="com.skyrimayn.ModJackLinkActivity"
             android:exported="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay">
@@ -268,9 +268,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
-        <!-- Wabbajack lists: long downloads and installs (com.skyrimayn.DroidJack) -->
+        <!-- Wabbajack lists: long downloads and installs (com.skyrimayn.ModJack) -->
         <service
-            android:name="com.skyrimayn.DroidJackService"
+            android:name="com.skyrimayn.ModJackService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

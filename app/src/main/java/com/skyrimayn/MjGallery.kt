@@ -1,7 +1,7 @@
 package com.skyrimayn
 
 /** A list in Wabbajack's gallery, or one read from a .wabbajack file ([id] is empty then). */
-data class DjEntry(
+data class MjEntry(
     val id: String, val title: String, val author: String, val version: String, val description: String, val adult: Boolean,
     val url: String, val hash: String, val size: Long, val downloads: Long, val installed: Long,
     val tags: List<String> = emptyList(), val featured: Boolean = false, val updated: String = "",
@@ -9,7 +9,7 @@ data class DjEntry(
 )
 
 /** Choosing from the gallery. Plain Kotlin, so it can be tested off the device. */
-internal object DjGallery {
+internal object MjGallery {
     enum class Sort(val label: String) { SMALLEST("SMALLEST"), NEWEST("LATEST UPDATE"), NAME("NAME") }
 
     /** Wabbajack's own names for tags that mean the same. */
@@ -17,24 +17,24 @@ internal object DjGallery {
         "ae dlc" to "DLC Required", "anniversary edition" to "DLC Required", "high-fantasy" to "High Fantasy", "dark-fantasy" to "Dark Fantasy")
     private val SKIP = setOf("official", "nsfw", "steam")
 
-    fun entry(repository: String, m: Map<*, *>, featured: Set<String>): DjEntry? {
+    fun entry(repository: String, m: Map<*, *>, featured: Set<String>): MjEntry? {
         fun text(k: String) = m[k] as? String ?: ""
         val about = m["download_metadata"] as? Map<*, *> ?: return null
         val links = m["links"] as? Map<*, *> ?: return null
         fun link(k: String) = (links[k] as? String).orEmpty().takeIf { it.startsWith("http") }.orEmpty()
         if (!text("game").equals("skyrimspecialedition", true) || m["force_down"].toString() == "true" || m["utility_list"].toString() == "true") return null
         val id = "$repository/${links["machineURL"]}"
-        return DjEntry(id, text("title"), text("author"), text("version"), text("description"), m["nsfw"].toString() == "true", links["download"] as? String ?: return null,
-            about["Hash"] as? String ?: return null, DjList.long(about["Size"].toString()), DjList.long(about["SizeOfArchives"].toString()), DjList.long(about["SizeOfInstalledFiles"].toString()),
+        return MjEntry(id, text("title"), text("author"), text("version"), text("description"), m["nsfw"].toString() == "true", links["download"] as? String ?: return null,
+            about["Hash"] as? String ?: return null, MjList.long(about["Size"].toString()), MjList.long(about["SizeOfArchives"].toString()), MjList.long(about["SizeOfInstalledFiles"].toString()),
             (m["tags"] as? List<*>).orEmpty().mapNotNull { it as? String }.map { SAME[it.lowercase()] ?: it }.filter { it.lowercase() !in SKIP }.distinctBy { it.lowercase() },
             id.lowercase() in featured, text("dateUpdated").take(10), link("image"), link("readme"), link("websiteURL"), link("discordURL"))
     }
 
     /** Tags that at least two lists have, most used first. */
-    fun tags(all: List<DjEntry>) = all.flatMap { it.tags }.groupBy { it.lowercase() }.values.filter { it.size > 1 }.sortedByDescending { it.size }.map { it.first() }
+    fun tags(all: List<MjEntry>) = all.flatMap { it.tags }.groupBy { it.lowercase() }.values.filter { it.size > 1 }.sortedByDescending { it.size }.map { it.first() }
 
     /** [withMod]: names (the id's last part) of lists that have a mod the player looked for. */
-    fun choose(all: List<DjEntry>, search: String = "", tag: String? = null, featured: Boolean = false, fits: Long? = null, adult: Boolean = false, sort: Sort = Sort.SMALLEST, withMod: Set<String>? = null): List<DjEntry> {
+    fun choose(all: List<MjEntry>, search: String = "", tag: String? = null, featured: Boolean = false, fits: Long? = null, adult: Boolean = false, sort: Sort = Sort.SMALLEST, withMod: Set<String>? = null): List<MjEntry> {
         val words = search.lowercase().split(' ').filter { it.isNotBlank() }
         return all.filter { e ->
             (adult || !e.adult) && (!featured || e.featured) && (tag == null || e.tags.any { it.equals(tag, true) }) && (fits == null || e.installed <= fits) && (withMod == null || e.id.substringAfter('/').lowercase() in withMod) &&

@@ -81,7 +81,7 @@ open class NxCollectionTest {
 
     internal fun installer(c: NxCollection, pick: (NxMod) -> Boolean = { !it.optional }, stopAfter: Int = Int.MAX_VALUE): NxInstaller {
         var n = 0
-        return NxInstaller(c, c.mods.filter(pick), store, game, parts, DjUnpack { _, _, _, _ -> throw java.io.IOException("not an archive") }, { d, _ -> plain(d) }, { m -> File(downloads, m.logical) }, { n > stopAfter }, { _, _, _ -> n++ })
+        return NxInstaller(c, c.mods.filter(pick), store, game, parts, MjUnpack { _, _, _, _ -> throw java.io.IOException("not an archive") }, { d, _ -> plain(d) }, { m -> File(downloads, m.logical) }, { n > stopAfter }, { _, _, _ -> n++ })
     }
     private fun install(text: String = json, pick: (NxMod) -> Boolean = { !it.optional }): NxInstaller {
         LinkedList.begin(files, "Test", "collection", update = true)
@@ -94,7 +94,7 @@ open class NxCollectionTest {
         assertEquals(listOf("Extra", "Edited", "Copied", "Choices", "Base", "Mine"), c.mods.map { it.name }); assertEquals(listOf("1.6.1170.0"), c.madeFor); assertEquals("Do it", c.instructions)
         assertEquals(listOf("Base", "Choices", "Edited", "Extra"), c.order(c.mods).map { it.name }.filter { it != "Mine" && it != "Copied" })
         assertTrue(c.order(c.mods).map { it.name }.let { it.indexOf("Copied") > it.indexOf("Choices") })
-        val a = c.mods[4].archive(); assertEquals("https://www.nexusmods.com/skyrimspecialedition/mods/1?tab=files&file_id=10", DjDownload.page(a)); assertEquals(32, a.md5!!.length)
+        val a = c.mods[4].archive(); assertEquals("https://www.nexusmods.com/skyrimspecialedition/mods/1?tab=files&file_id=10", MjDownload.page(a)); assertEquals(32, a.md5!!.length)
     }
 
     @Test fun installsLikeTheAuthorHadIt() {
@@ -111,7 +111,7 @@ open class NxCollectionTest {
         val profile = LinkedList.Setup(store, NxInstaller.PROFILE).profileDir
         assertEquals(listOf("*MASTER.ESM", "PATCH.ESP", "*LATE.ESP", "*BASE.ESP"), File(profile, "plugins.txt").readLines().map { it.uppercase() })
         assertEquals("[Grass]\r\niMinGrassSize=40\r\n\r\n[Papyrus]\r\nfUpdateBudgetMS=2\r\n", File(profile, "SkyrimCustom.ini").readText())
-        assertTrue(DjCheck.run(store)!!.ok); assertNull(LinkedList.stockGame(store)); assertTrue(LinkedList.lastMissing.isEmpty())
+        assertTrue(MjCheck.run(store)!!.ok); assertNull(LinkedList.stockGame(store)); assertTrue(LinkedList.lastMissing.isEmpty())
         assertFalse(File(store, ".work").exists())
     }
 
@@ -121,7 +121,7 @@ open class NxCollectionTest {
         install { true }
         assertEquals("extra", File(merged(), "Data").walkTopDown().first { it.name.equals("sky.dds", true) }.readText())
         assertEquals(date, base.lastModified()); assertTrue(File(store, "profiles/Default/plugins.txt").readText().endsWith("*Extra.esp\r\n", true))
-        install(); assertFalse(File(store, "mods/Extra").exists()); assertTrue(DjCheck.run(store)!!.ok)
+        install(); assertFalse(File(store, "mods/Extra").exists()); assertTrue(MjCheck.run(store)!!.ok)
     }
 
     @Test fun aNewRevisionOnlyTouchesWhatChanged() {
@@ -137,18 +137,18 @@ open class NxCollectionTest {
 
     @Test fun carriesOnAfterAStop() {
         LinkedList.begin(files, "Test", "collection", update = true)
-        try { installer(NxCollection(json.reader()), stopAfter = 2).run(); fail() } catch (e: DjInstaller.Stopped) {}
+        try { installer(NxCollection(json.reader()), stopAfter = 2).run(); fail() } catch (e: MjInstaller.Stopped) {}
         assertTrue(LinkedList.stored(files).isEmpty()); assertEquals(3, installer(NxCollection(json.reader())).todo().size)
-        install(); assertTrue(DjCheck.run(store)!!.ok); assertTrue(File(merged(), "Data/core.txt").isFile)
+        install(); assertTrue(MjCheck.run(store)!!.ok); assertTrue(File(merged(), "Data/core.txt").isFile)
     }
 
     @Test fun findsAndRepairsDamage() {
         install()
         File(store, "mods/Base/Base.esp").let { f -> val f2 = f.takeIf { it.isFile } ?: File(f.parentFile, "base.esp"); f2.writeBytes(f2.readBytes().also { it[20] = 9 }) }
         File(store, "mods/Mine/interface/mine.swf").delete()
-        val c = DjCheck.run(store)!!; assertEquals(1, c.bad.size); assertEquals(1, c.missing)
+        val c = MjCheck.run(store)!!; assertEquals(1, c.bad.size); assertEquals(1, c.missing)
         assertEquals(listOf("Base", "Mine"), installer(NxCollection(json.reader())).todo().map { it.name })
-        install(); assertTrue(DjCheck.run(store)!!.ok)
+        install(); assertTrue(MjCheck.run(store)!!.ok)
     }
 
     @Test fun oneBadModDoesntStopTheRest() {

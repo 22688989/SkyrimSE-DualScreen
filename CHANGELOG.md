@@ -1,6 +1,6 @@
 # Changelog
 
-## Fork: DroidJack
+## Fork: ModJack for Android
 
 - **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > OPTIONS > GET A WABBAJACK LIST). Downloads can go to an SD card.
 - Lists can be searched and filtered, installed from a `.wabbajack` file or link, updated, checked and repaired.
