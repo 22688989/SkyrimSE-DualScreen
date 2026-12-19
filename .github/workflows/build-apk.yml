@@ -40,6 +40,13 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.3.13750724" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+      # GitHub's machines for private repositories are smaller, and the project's own 8 GB for Gradle gets the build killed there.
+      - name: Fit the build's memory to this machine
+        run: |
+          mkdir -p "$HOME/.gradle"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 'kotlin.daemon.jvmargs=-Xmx3g' 'org.gradle.workers.max=2' >> "$HOME/.gradle/gradle.properties"
+          sudo fallocate -l 8G /build.swap && sudo chmod 600 /build.swap && sudo mkswap /build.swap && sudo swapon /build.swap
+          nproc; free -m; df -h /
       - name: Build
         run: |
           ./gradlew :app:assembleModernRelease --console=plain
