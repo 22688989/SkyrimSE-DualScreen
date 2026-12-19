@@ -26,6 +26,8 @@ jobs:
           FORK_KEYSTORE: ${{ secrets.FORK_KEYSTORE }}
         run: |
           mkdir -p "$HOME/.android"
+          # Said outright: on GitHub's machines Gradle otherwise looks elsewhere and makes a new key for every build.
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
           if [ -n "$FORK_KEYSTORE" ]; then
             echo "$FORK_KEYSTORE" | base64 -di > "$HOME/.android/debug.keystore"
             keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
@@ -41,7 +43,10 @@ jobs:
       - name: Build
         run: |
           ./gradlew :app:assembleModernRelease --console=plain
-          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs app/build/outputs/apk/modern/release/*.apk
+          signed=$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs app/build/outputs/apk/modern/release/*.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          key=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          echo "APK: $signed, key: $key"
+          if [ "$signed" != "$key" ]; then echo "::error::The APK isn't signed with the key in FORK_KEYSTORE."; exit 1; fi
       - uses: actions/upload-artifact@v4
         # Anyone signed in to GitHub can download a public repository's artifacts, and the APK has libraries that may not be shared.
         if: steps.key.outputs.ready == 'true' && github.event.repository.private
