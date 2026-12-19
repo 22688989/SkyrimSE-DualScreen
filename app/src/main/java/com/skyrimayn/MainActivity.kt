@@ -60,7 +60,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -85,6 +87,8 @@ class MainActivity : ComponentActivity() {
         GameFolder.init(this)
         SkyrimDownload.init(this)
         ModManager.init(this)
+        ModJack.init(this)
+        askForNotifications()
         hasFileAccess = Environment.isExternalStorageManager()
         BottomScreenHost.init(application)
         hideSystemBars()
@@ -95,6 +99,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     modWarning != null -> modWarning = null
                     saveWarning != null -> saveWarning = null
+                    Showcase.card.value != null -> Showcase.close()
                     launching -> Unit
                     else -> BottomScreenHost.leaveApp()
                 }
@@ -121,7 +126,10 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         // Updating from 1.0.2 or older: installed mods move into the app's storage once (see ModOverlay).
                         val moving by ModOverlay.moving.collectAsState()
-                        TitleScreen(onPlay = ::play, refresh = resumes, busy = launching || moving != null,
+                        val details by Showcase.card.collectAsState()
+                        val card = details?.takeIf { !launching && modWarning == null && saveWarning == null }
+                        if (card != null) TopDetails(card) { GoldButton("Play", ::play) }
+                        else TitleScreen(onPlay = ::play, refresh = resumes, busy = launching || moving != null,
                             hint = moving?.let { (done, all) -> "Setting up your mod files (one time)… $done of $all" } ?: playHint)
                         modWarning?.let { broken ->
                             ModWarning(broken,
@@ -160,6 +168,42 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
+    }
+
+    override fun onStart() { super.onStart(); Showcase.onTop.value = true }
+    override fun onStop() { Showcase.onTop.value = false; super.onStop() }
+
+    /** While a list's details are up, the pad reads them: up and down scroll, L1 and R1 change the page. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val card = Showcase.card.value?.takeIf { !launching && modWarning == null && saveWarning == null } ?: return super.dispatchKeyEvent(event)
+        val down = event.action == KeyEvent.ACTION_DOWN
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) Showcase.scroll.tryEmit(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) Showcase.scroll.tryEmit(1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (down && event.repeatCount == 0) Showcase.step(-1)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (down && event.repeatCount == 0) Showcase.step(1)
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_START -> if (card.play) return super.dispatchKeyEvent(event)
+            else -> return super.dispatchKeyEvent(event)
+        }
+        return true
+    }
+
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Asked once, when the first list starts: without it Android hides the download's progress outside the app. */
+    private fun askForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val asked = getSharedPreferences("modjack", MODE_PRIVATE)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                ModJack.state.collect { s ->
+                    if (s?.phase != ModJack.Phase.WORKING || asked.getBoolean("notifications", false)) return@collect
+                    if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return@collect
+                    asked.edit().putBoolean("notifications", true).apply()
+                    notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -709,6 +753,7 @@ private fun TitleScreen(onPlay: () -> Unit, hint: String?, busy: Boolean, refres
         if (steamState == SteamState.OFFLINE)
             SkyText("OFFLINE  ·  STEAM RECONNECTS WHEN WI-FI IS BACK", 11.sp, Sky.Dim, 3.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp))
+        ModJackStrip(Modifier.align(Alignment.BottomStart).padding(24.dp).width(420.dp))
         val plugins by LoadOrder.plugins.collectAsState()
         val modsOn = LauncherSettings.get(LauncherSettings.mods) == "Enabled"
         val mods by ModManager.mods.collectAsState()

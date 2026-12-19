@@ -70,3 +70,61 @@ internal object MjGallery {
         return bans.firstOrNull { host == it || host.endsWith(".$it") }
     }
 }
+
+/** A mod in a list or collection, as the player reads about it. */
+data class MjMod(val name: String, val size: Long = 0, val about: String = "") {
+    companion object {
+        /** One entry per name: a mod's files are added up. */
+        fun together(all: List<MjMod>) = all.groupBy { it.name.lowercase() }.values
+            .map { l -> MjMod(l.first().name, l.sumOf { it.size }, l.firstOrNull { it.about.isNotEmpty() }?.about.orEmpty()) }.sortedBy { it.name.lowercase() }
+    }
+}
+
+/** A list's guide as plain text. Most are Markdown files on GitHub. */
+internal object MjGuide {
+    /** [heading]: 1 to 6, or 0 for ordinary text. */
+    data class Block(val heading: Int, val text: String)
+
+    private val BLOB = Regex("https?://github\\.com/([^/]+/[^/]+)/(?:blob|raw)/(.+)", RegexOption.IGNORE_CASE)
+    private val REPOSITORY = Regex("https?://github\\.com/([^/]+/[^/]+?)(?:\\.git)?/?", RegexOption.IGNORE_CASE)
+
+    /** Where the text itself is, or null when it's an ordinary web page. */
+    fun source(url: String): String? {
+        val u = url.substringBefore('#').substringBefore('?').trim()
+        BLOB.matchEntire(u)?.let { m -> return if (u.endsWith(".md", true)) "https://raw.githubusercontent.com/${m.groupValues[1]}/${m.groupValues[2]}" else null }
+        REPOSITORY.matchEntire(u)?.let { return "https://raw.githubusercontent.com/${it.groupValues[1]}/HEAD/README.md" }
+        return u.takeIf { it.startsWith("https://raw.githubusercontent.com/", true) && it.endsWith(".md", true) }
+    }
+
+    private val LIST = Regex("^(?:[-*+]|\\d+[.)])\\s+.*")
+    private val ENTITIES = listOf("&nbsp;" to " ", "&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&#39;" to "'", "&amp;" to "&")
+
+    private fun line(s: String): String {
+        var t = s.replace(Regex("!\\[[^]]*]\\([^)]*\\)"), "").replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1").replace(Regex("\\[([^]]*)]\\[[^]]*]"), "$1")
+            .replace(Regex("</?[a-zA-Z][^>]*>"), "").replace(Regex("(\\*\\*|__|~~|`)"), "").replace(Regex("(?<![\\w*])\\*(?=\\S)|(?<=\\S)\\*(?![\\w*])"), "")
+        for ((a, b) in ENTITIES) t = t.replace(a, b)
+        return t.trim()
+    }
+
+    fun blocks(markdown: String, most: Int = 800): List<Block> {
+        val out = ArrayList<Block>(); val open = StringBuilder()
+        fun end() { if (open.isNotBlank()) out += Block(0, open.toString().trim()); open.clear() }
+        var code = false
+        val text = markdown.replace("\r\n", "\n").replace(Regex("(?s)<!--.*?-->"), "").replace(Regex("(?i)<br\\s*/?>|</(?:p|div|li|tr|summary|h[1-6])>"), "\n").replace(Regex("(?i)<li[^>]*>"), "- ")
+        for (raw in text.lineSequence()) {
+            if (out.size >= most) break
+            val s = raw.trim().trimStart('>').trim()
+            when {
+                s.startsWith("```") || s.startsWith("~~~") -> { end(); code = !code }
+                code -> { if (s.isNotEmpty()) out += Block(0, s) }
+                s.isEmpty() || s.matches(Regex("[-*_=\\s]{3,}")) || s.matches(Regex("[|:\\-\\s]+")) || s.matches(Regex("\\[[^]]+]:.*")) -> end()
+                s.matches(Regex("#{1,6}\\s+.*")) -> { end(); line(s.trimStart('#').trim().trimEnd('#')).takeIf { it.isNotEmpty() }?.let { out += Block(s.takeWhile { it == '#' }.length, it) } }
+                s.startsWith("|") -> { end(); line(s.trim('|').split('|').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("  ·  ")).takeIf { it.isNotEmpty() }?.let { out += Block(0, it) } }
+                LIST.matches(s) -> { end(); val t = line(if (s[0].isDigit()) s else s.drop(1).trim()); if (t.isNotEmpty()) open.append(if (s[0].isDigit()) t else "•  $t") }
+                else -> { val t = line(s); if (t.isNotEmpty()) { if (open.isNotEmpty()) open.append(' '); open.append(t) } }
+            }
+        }
+        end()
+        return out
+    }
+}

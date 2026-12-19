@@ -83,23 +83,42 @@ object ModJack {
         val sources = json("$LISTS/repositories.json") as Map<*, *>
         coroutineScope {
             val featured = async { runCatching { (json("$LISTS/featured_lists.json") as List<*>).map { (it as String).lowercase() }.toSet() }.getOrDefault(emptySet()) }
-            sources.map { (name, url) -> async { runCatching { (json(url as String) as List<*>).mapNotNull { MjGallery.entry(name as String, it as Map<*, *>, featured.await()) } }.getOrDefault(emptyList()) } }.awaitAll()
+            val lost = java.util.Collections.synchronizedList(ArrayList<String>())
+            sources.map { (name, url) -> async {
+                fun get() = runCatching { json(url as String) as List<*> }
+                val lists = get().getOrNull() ?: get().getOrNull()   // one more try: a missed part would hide its lists
+                if (lists == null) lost += name as String
+                lists.orEmpty().mapNotNull { l -> runCatching { MjGallery.entry(name as String, l as Map<*, *>, featured.await()) }.getOrNull() }
+            } }.awaitAll().also { missed = lost.toList() }
         }.flatten().sortedBy { it.downloads + it.installed }.also { if (it.isEmpty()) throw IOException("The list gallery can't be reached") }
     }
 
+    /** Parts of the gallery that couldn't be loaded the last time. */
+    @Volatile var missed: List<String> = emptyList()
+        private set
+
+    /** A list's guide as text, when it's one that can be read here (see [MjGuide.source]). */
+    internal suspend fun guide(readme: String): List<MjGuide.Block> = withContext(Dispatchers.IO) {
+        val from = MjGuide.source(readme) ?: throw IOException("it's a web page")
+        (URL(from.replace(" ", "%20")).openConnection() as HttpURLConnection).run {
+            connectTimeout = 15_000; readTimeout = 30_000
+            try { if (responseCode != 200) throw IOException("GitHub said $responseCode"); MjGuide.blocks(inputStream.bufferedReader().use { r -> val b = CharArray(400_000); var n = 0; while (n < b.size) { val k = r.read(b, n, b.size - n); if (k < 0) break; n += k }; String(b, 0, n) }) } finally { disconnect() }
+        }
+    }
+
     /** What Wabbajack's own check of a list says: the Skyrim it's made for, files that can't be downloaded now, and everything in it. */
-    class Report(val madeFor: String?, val failed: List<String>, val contents: List<String>)
+    class Report(val madeFor: String?, val failed: List<String>, val mods: List<MjMod>)
     suspend fun report(e: MjEntry): Report? = if (e.id.isEmpty()) null else withContext(Dispatchers.IO) {
         runCatching {
-            val failed = ArrayList<String>(); val contents = ArrayList<String>(); var version: String? = null
+            val failed = ArrayList<String>(); val mods = ArrayList<MjMod>(); var version: String? = null
             for (a in (json("$LISTS/reports/${e.id}/status.json") as Map<*, *>)["Archives"] as List<*>) {
                 val original = (a as Map<*, *>)["Original"] as? Map<*, *> ?: continue
                 val state = original["State"] as? Map<*, *> ?: continue
                 val name = (state["Name"] as? String)?.takeIf { it.isNotBlank() } ?: original["Name"] as? String ?: continue
                 if (MjList.type(state).startsWith("GameFileSource")) { if (state["Game"].toString().equals("SkyrimSpecialEdition", true)) version = version ?: state["GameVersion"] as? String }
-                else { contents += name.trim().trimEnd('-').trim(); if (a["Status"] == "InValid") failed += name }
+                else { mods += MjMod(name.trim().trimEnd('-').trim(), MjList.long(original["Size"].toString()), (state["Description"] as? String).orEmpty().replace(Regex("<[^>]*>|\\[[^]]*]|\\s+"), " ").trim().take(200)); if (a["Status"] == "InValid") failed += name }
             }
-            Report(version, failed, contents.distinct().sortedBy { it.lowercase() })
+            Report(version, failed, MjMod.together(mods))
         }.onFailure { Timber.w(it, "ModJack: no report for ${e.id}") }.getOrNull()
     }
 
@@ -134,7 +153,7 @@ object ModJack {
         if (!l.gameType.equals("SkyrimSpecialEdition", true)) throw IOException("That list is for another game (${l.gameType})")
         val get = l.archives.values.filter { !it.isGameFile }
         MjEntry("", l.name.ifBlank { file.nameWithoutExtension }, l.author, l.version, l.description, l.adult, file.path, XxHash64.text(hashes.of(file)), file.length(),
-            get.sumOf { it.size }, l.files.sumOf { it.size }, readme = web(l.readme), website = web(l.website), discord = web(l.community)) to Report(l.madeFor, emptyList(), get.map { it.name }.sortedBy { it.lowercase() })
+            get.sumOf { it.size }, l.files.sumOf { it.size }, readme = web(l.readme), website = web(l.website), discord = web(l.community)) to Report(l.madeFor, emptyList(), MjMod.together(get.map { MjMod(it.name, it.size) }))
     }
     private fun web(s: String) = s.takeIf { it.startsWith("http") }.orEmpty()
 
@@ -147,7 +166,7 @@ object ModJack {
         val (list, file) = MjGallery.link(link)
         if (list == null && file == null) return "That link isn't for a list"
         _asked.value = list ?: file
-        return "Open the Mod Manager's OPTIONS to see the list"
+        return "Open MODJACK in the Mod Manager to see the list"
     }
 
     private val _askedCollection = MutableStateFlow<Pair<String, Int>?>(null)
@@ -155,7 +174,7 @@ object ModJack {
     val askedCollection: StateFlow<Pair<String, Int>?> = _askedCollection
     fun collectionShown() { _askedCollection.value = null }
     /** Opened from "Add collection" on Nexus. Returns what to tell the player. */
-    fun openCollection(slug: String, revision: Int): String { _askedCollection.value = slug to revision; return "Open the Mod Manager's OPTIONS to see the collection" }
+    fun openCollection(slug: String, revision: Int): String { _askedCollection.value = slug to revision; return "Open MODJACK in the Mod Manager to see the collection" }
 
     // ---------------------------------------------------------------- installed lists
 
@@ -163,6 +182,7 @@ object ModJack {
     class Installed(private val p: Properties) {
         private fun t(k: String) = p.getProperty(k).orEmpty()
         val title = t("title"); val version = t("version"); val id = t("id"); val readme = t("readme"); val website = t("website"); val discord = t("discord"); val hash = t("hash"); val folder = File(t("folder"))
+        val author = t("author"); val image = t("image"); val description = t("description"); val downloads = t("downloads").toLongOrNull() ?: 0; val installed = t("installed").toLongOrNull() ?: 0
         internal fun properties() = Properties().also { it.putAll(p) }
         /** The Nexus collection's short name; null for Wabbajack lists. */
         val collection = id.takeIf { it.startsWith(NEXUS) }?.removePrefix(NEXUS)
@@ -171,6 +191,8 @@ object ModJack {
         val optional = t("optional").split('\n').filter { it.isNotEmpty() }.toSet()
     }
     private const val ABOUT = "modjack-list.properties"
+    /** The list that's being installed. */
+    fun current(): Installed? = job()?.let { Installed(it.about) }
     fun about(store: File): Installed? = File(store, ABOUT).takeIf { it.isFile }?.let { f -> runCatching { Installed(Properties().apply { f.reader().use(::load) }) }.getOrNull() }
 
     private val _updates = MutableStateFlow<Map<String, MjEntry>>(emptyMap())
@@ -276,7 +298,8 @@ object ModJack {
         if (working) return
         jobFile().parentFile?.mkdirs()
         val p = Properties()
-        mapOf("title" to e.title, "url" to e.url, "hash" to e.hash, "size" to "${e.size}", "folder" to folder.path, "id" to e.id, "version" to e.version, "readme" to e.readme, "website" to e.website, "discord" to e.discord)
+        mapOf("title" to e.title, "url" to e.url, "hash" to e.hash, "size" to "${e.size}", "folder" to folder.path, "id" to e.id, "version" to e.version, "readme" to e.readme, "website" to e.website, "discord" to e.discord,
+            "author" to e.author, "image" to e.image, "description" to e.description, "downloads" to "${e.downloads}", "installed" to "${e.installed}")
             .plus(more).forEach { (k, v) -> p.setProperty(k, v) }
         jobFile().writer().use { p.store(it, null) }
         resume(context)

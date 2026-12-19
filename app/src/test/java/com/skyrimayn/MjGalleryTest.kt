@@ -37,6 +37,38 @@ class MjGalleryTest {
         assertEquals(null to "https://x.org/a b.wabbajack", MjGallery.link("wabbajack://https//x.org/a%20b.wabbajack"))
         assertEquals(null to null, MjGallery.link("wabbajack://nexus-collection/abc"))
     }
+    @Test fun guideAddresses() {
+        assertEquals("https://raw.githubusercontent.com/o/r/main/a/README.md", MjGuide.source("https://github.com/o/r/blob/main/a/README.md?raw=1#top"))
+        assertEquals("https://raw.githubusercontent.com/o/r/HEAD/README.md", MjGuide.source("https://github.com/o/r/"))
+        assertEquals("https://raw.githubusercontent.com/o/r/main/x.md", MjGuide.source("https://raw.githubusercontent.com/o/r/main/x.md"))
+        for (u in listOf("", "https://keiza.al/installation", "https://github.com/o/r/wiki/Home", "https://github.com/o/r/blob/main/a.pdf")) assertNull(u, MjGuide.source(u))
+    }
+    @Test fun guideText() {
+        val b = MjGuide.blocks("""<p align="center">
+<img src="x.png" width="800">
+</p>
+<!-- hidden
+text -->
+# Intro <ins>here</ins>
+Some **bold** and [a link](https://x.org)
+goes on &amp; on. 2 * 3 * 4, *slanted*, snake_case_name
+
+- one ![pic](p.png)
+* two
+1. three
+| A | B |
+|---|:-:|
+| c | `d` |
+***
+```
+# not a heading
+```
+### End ###""")
+        assertEquals(listOf(1 to "Intro here", 0 to "Some bold and a link goes on & on. 2 * 3 * 4, slanted, snake_case_name", 0 to "•  one", 0 to "•  two", 0 to "1. three",
+            0 to "A  ·  B", 0 to "c  ·  d", 0 to "# not a heading", 3 to "End"), b.map { it.heading to it.text })
+        assertEquals(3, MjGuide.blocks((1..9).joinToString("\n\n"), most = 3).size)
+    }
+    @Test fun modsTogether() = assertEquals(listOf(MjMod("A mod", 5, "x"), MjMod("b", 1)), MjMod.together(listOf(MjMod("b", 1), MjMod("A mod", 2), MjMod("a Mod", 3, "x"))))
     @Test fun bans() {
         val b = MjGallery.bans("# no\nbans:\n  - modholdmods.com\n  - \"*.Bad.org\" # why\n")
         assertEquals(listOf("modholdmods.com", "bad.org"), b)

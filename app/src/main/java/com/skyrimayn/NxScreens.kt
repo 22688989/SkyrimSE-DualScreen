@@ -1,7 +1,5 @@
 package com.skyrimayn
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,16 +19,14 @@ import androidx.compose.ui.unit.sp
 import com.skydoves.landscapist.ImageOptions
 import com.skydoves.landscapist.coil.CoilImage
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** Finding a Nexus collection, choosing its optional mods, and where its downloads go. ModJack does the rest. */
 @Composable
-internal fun CollectionGet(onBack: () -> Unit) {
+internal fun CollectionGet(scroll: androidx.compose.foundation.ScrollState, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val asked by ModJack.askedCollection.collectAsState()
     val account by ModManager.account.collectAsState()
-    val values by LauncherSettings.values.collectAsState()
     var search by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(NexusApi.CollectionSort.POPULAR) }
     var found by remember { mutableStateOf<List<NexusApi.Collection>>(emptyList()) }
@@ -57,18 +53,20 @@ internal fun CollectionGet(onBack: () -> Unit) {
     LaunchedEffect(Unit) { if (asked == null) look(false) }
     LaunchedEffect(asked) { asked?.let { (slug, revision) -> ModJack.collectionShown(); open(slug, revision) } }
 
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val folder = uri?.let(GameFolder::pathFromTreeUri)
-        if (folder != null && entry != null) { onBack(); ModJack.startCollection(context, entry, File(folder), optional) }
-    }
+    StartAtTop(scroll, if (entry == null) "collections" else if (choosing) "optional" else "entry", setOf("collections"))
 
     if (entry != null && choosing) { OptionalMods(entry, optional, onBack = { choosing = false }) { optional = it; choosing = false }; return }
     if (entry != null) {
         val a = entry.about
+        OnTop(remember(entry) { Showcase.Card(a.name, a.author, a.image, a.summary, listOfNotNull("REVISION" to "${entry.revision}", entry.madeFor.takeIf { it.isNotEmpty() }?.let { "MADE FOR SKYRIM" to it.joinToString() }, "MODS" to "${entry.mods.size}",
+            "OPTIONAL MODS" to "${entry.mods.count { it.optional }}", "DOWNLOAD" to gb(entry.mods.sumOf { it.size }), "ENDORSEMENTS" to "%,d".format(a.endorsements), "DOWNLOADED" to "%,d TIMES".format(a.downloads)),
+            mods = entry.mods.map { MjMod(it.name, it.size, if (it.optional) "Optional" else "") }.sortedBy { it.name.lowercase() }) })
+        val onTop by Showcase.onTop.collectAsState()
         EntryRow("‹ BACK TO THE COLLECTIONS") { picked = null; if (total < 0) look(false) }
         SkyText("${a.name}  revision ${entry.revision}", 20.sp, Sky.Text, 1.sp, modifier = Modifier.padding(4.dp))
-        if (a.image.isNotEmpty()) CoilImage(imageModel = { a.image }, imageOptions = ImageOptions(contentScale = ContentScale.Fit), modifier = Modifier.fillMaxWidth().height(130.dp).padding(vertical = 6.dp))
-        Note("by ${a.author}. ${a.summary}", 6)
+        if (onTop) { Note("by ${a.author}", 1); TopScreenRow() }
+        if (!onTop && a.image.isNotEmpty()) CoilImage(imageModel = { a.image }, imageOptions = ImageOptions(contentScale = ContentScale.Fit), modifier = Modifier.fillMaxWidth().height(130.dp).padding(vertical = 6.dp))
+        if (!onTop) Note("by ${a.author}. ${a.summary}", 6)
         val fits = entry.madeFor.any { it.startsWith(GameFolder.SUPPORTED_VERSION) }
         if (!fits) Note((if (entry.madeFor.isEmpty()) "It doesn't say which Skyrim it's made for. " else "Made for Skyrim ${entry.madeFor.joinToString()}; this app plays ${GameFolder.SUPPORTED_VERSION}. ") +
             "The right SKSE and Address Library are used, but SKSE plugins built for another Skyrim are switched off, so parts of it may not work.", 6)
@@ -77,11 +75,9 @@ internal fun CollectionGet(onBack: () -> Unit) {
         if (extra.isNotEmpty()) EntryRow("OPTIONAL MODS", "${optional.size} OF ${extra.size}") { choosing = true }
         if (account == null) Note("Sign in to Nexus Mods first (GET MODS).")
         else {
-            Note("${entry.mods.size - extra.size + optional.size} mods. They install to internal storage (roughly ${gb(size / 10 * 17)}). Where should the downloads go (${gb(size)})? They can be deleted once the collection works.", 6)
-            ModJack.places(context).forEach { p -> EntryRow(p.label, "${gb(p.free)} FREE") { onBack(); ModJack.startCollection(context, entry, p.folder, optional) } }
-            EntryRow("ANOTHER FOLDER", "CHOOSE") { folderPicker.launch(null) }
-            for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
+            Note("${entry.mods.size - extra.size + optional.size} mods. ${gb(size)} to download, which can be deleted once the collection works. The mods themselves go to internal storage (roughly ${gb(size / 10 * 17)}).", 6)
             if (account?.premium != true) Note("Without Nexus Premium, Nexus asks you to press SLOW DOWNLOAD for each file.")
+            DownloadTo(size, size / 10 * 17) { onBack(); ModJack.startCollection(context, entry, it, optional) }
         }
         EntryRow("ITS PAGE", "IN THE BROWSER") { browse(context, "https://www.nexusmods.com/games/skyrimspecialedition/collections/${a.slug}") }
         return

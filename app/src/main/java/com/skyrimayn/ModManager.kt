@@ -954,7 +954,7 @@ object ModManager {
 
     // ---------------------------------------------------------------- Mod Organizer / Wabbajack lists (LinkedList)
 
-    private const val LINKED_NOTICE = "A list or collection is in use. Switch it off in OPTIONS to change your own mods."
+    private const val LINKED_NOTICE = "A list or collection is in use. Switch it off in MODJACK to change your own mods."
     private val _linked = MutableStateFlow<LinkedList.Setup?>(null)
     /** The list in use instead of the mods above, or null. */
     val linked: StateFlow<LinkedList.Setup?> = _linked

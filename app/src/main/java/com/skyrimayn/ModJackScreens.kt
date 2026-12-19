@@ -6,7 +6,13 @@ import android.net.Uri
 import android.view.Display
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,6 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +66,73 @@ private fun Links(readme: String, website: String, discord: String) {
     if (discord.isNotEmpty()) EntryRow("HELP AND COMMUNITY") { browse(context, discord) }
 }
 
+/**
+ * Puts a new [page] at its top: a row tapped far down would otherwise leave the next page, such as a download's progress,
+ * scrolled out of sight. Pages in [keep] come back where they were left.
+ */
+@Composable
+internal fun StartAtTop(scroll: ScrollState, page: String, keep: Set<String>) {
+    val kept = remember { HashMap<String, Int>() }
+    LaunchedEffect(page) {
+        repeat(2) { withFrameNanos { } }   // laid out first, or the place to go back to isn't there yet
+        scroll.scrollTo(if (page in keep) kept[page] ?: 0 else 0)
+        snapshotFlow { scroll.value }.collect { kept[page] = it }
+    }
+}
+
+/** A storage to choose, with a diamond on the chosen one. */
+@Composable
+private fun PlaceRow(label: String, value: String, chosen: Boolean, onTap: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onTap).padding(vertical = 10.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(24.dp)) { DiamondMark(chosen, if (chosen) Sky.Text else Sky.Dim) }
+        SkyText(label, 17.sp, if (chosen) Sky.Text else Sky.Body, 1.5.sp, modifier = Modifier.weight(1f))
+        SkyText(value, 15.sp, Sky.Dim, 0.5.sp)
+    }
+}
+
+/** Choosing where the downloads go, and then starting. Nothing is downloaded before START. */
+@Composable
+internal fun DownloadTo(downloads: Long, installed: Long, onStart: (File) -> Unit) {
+    val context = LocalContext.current
+    val values by LauncherSettings.values.collectAsState()
+    var chosen by remember { mutableStateOf<File?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(GameFolder::pathFromTreeUri)?.let { chosen = File(it) } }
+    val places = remember { ModJack.places(context) }
+    SectionHeader("WHERE THE DOWNLOADS GO")
+    places.forEach { p -> PlaceRow(p.label, "${gb(p.free)} FREE", p.folder == chosen) { chosen = p.folder } }
+    val other = chosen?.takeIf { c -> places.none { it.folder == c } }
+    PlaceRow("ANOTHER FOLDER", other?.name ?: "CHOOSE", other != null) { picker.launch(null) }
+    for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
+    val to = chosen
+    val free = places.firstOrNull { it.folder == to }?.free ?: to?.usableSpace ?: Long.MAX_VALUE
+    if (free < downloads) Note("The downloads are up to ${gb(downloads)} and there's ${gb(free)} free. What you already have isn't downloaded again, so it may still fit: it's checked before downloading.")
+    if (remember { context.filesDir.usableSpace } < installed) Note("The installed mods are up to ${gb(installed)} and internal storage has ${gb(context.filesDir.usableSpace)} free. Make room first if you can.")
+    Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).border(1.dp, if (to != null) Sky.Text else Sky.Faint).clickable(enabled = to != null) { to?.let(onStart) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        SkyText(if (to != null) "START DOWNLOAD" else "CHOOSE A STORAGE FIRST", 18.sp, if (to != null) Sky.Text else Sky.Dim, 3.sp)
+    }
+}
+
+/** What the top screen says about a list from the gallery or a file. */
+private fun card(e: MjEntry, r: ModJack.Report?, checked: Boolean): Showcase.Card {
+    val notes = ArrayList<String>()
+    val made = r?.madeFor
+    when {
+        !checked -> notes += "Checking which Skyrim it's made for…"
+        made == null -> notes += "It doesn't say which Skyrim it's made for."
+        !suits(made) -> notes += "Made for Skyrim $made. This app plays ${GameFolder.SUPPORTED_VERSION}, so it can't be used."
+    }
+    if (r != null && r.failed.isNotEmpty()) notes += "${r.failed.size} of its files can't be downloaded at the moment: ${r.failed.take(5).joinToString()}"
+    return Showcase.Card(e.title, e.author, e.image, e.description, listOfNotNull(
+        "VERSION" to e.version, e.updated.takeIf { it.isNotEmpty() }?.let { "UPDATED" to it }, made?.let { "MADE FOR SKYRIM" to it }, "DOWNLOAD" to gb(e.downloads), "INSTALLED" to gb(e.installed),
+        r?.mods?.size?.takeIf { it > 0 }?.let { "MODS" to "$it" }, "FEATURED BY WABBAJACK".takeIf { e.featured }?.let { it to "YES" }), e.tags, notes, r?.mods.orEmpty(), e.readme)
+}
+private fun suits(v: String) = v.startsWith(GameFolder.SUPPORTED_VERSION + ".") || v == GameFolder.SUPPORTED_VERSION
+
+/** The same about one that's installed, or on its way. */
+private fun card(name: String, a: ModJack.Installed?, job: Boolean = false, play: Boolean = false, more: List<Pair<String, String>> = emptyList(), notes: List<String> = emptyList()) = if (a == null) Showcase.Card(name, job = job, play = play, facts = more, notes = notes) else
+    Showcase.Card(a.title, a.author, a.image, a.description, more + listOfNotNull("VERSION" to a.version, a.downloads.takeIf { it > 0 }?.let { "DOWNLOAD" to gb(it) }, a.installed.takeIf { it > 0 }?.let { "INSTALLED" to gb(it) }, "DOWNLOADS ARE IN" to (if (a.folder.path.startsWith("/storage/emulated")) "INTERNAL STORAGE" else "SD CARD")),
+        notes = notes, guide = a.readme, job = job, play = play)
+
 internal fun <T> next(all: List<T>, now: T): T = all[(all.indexOf(now) + 1) % all.size]
 
 /**
@@ -65,7 +141,7 @@ internal fun <T> next(all: List<T>, now: T): T = all[(all.indexOf(now) + 1) % al
  * the finished list.
  */
 @Composable
-internal fun ModJackGet(onReady: (File) -> Unit): Boolean {
+internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { ModJack.init(context) }
@@ -87,15 +163,12 @@ internal fun ModJackGet(onReady: (File) -> Unit): Boolean {
     var fits by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(MjGallery.Sort.SMALLEST) }
     var typing by remember { mutableStateOf<String?>(null) }
+    var again by remember { mutableStateOf(0) }
     val values by LauncherSettings.values.collectAsState()
     var rest by remember { mutableStateOf(false) }
     val entry = picked
     fun begin(e: MjEntry, folder: File) { picked = null; browsing = false; files = null; ModJack.start(context, e, folder, mapOf("off" to if (rest) "too" else "")) }
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val folder = uri?.let(GameFolder::pathFromTreeUri)
-        if (folder != null && entry != null) begin(entry, File(folder))
-    }
-    LaunchedEffect(browsing) {
+    LaunchedEffect(browsing, again) {
         if (browsing && lists == null) { problem = null; runCatching { ModJack.gallery() }.onSuccess { lists = it; ModJack.findUpdates(it) }.onFailure { problem = it.message } }
     }
     LaunchedEffect(asked) { if (asked != null) browsing = true }
@@ -112,38 +185,44 @@ internal fun ModJackGet(onReady: (File) -> Unit): Boolean {
     LaunchedEffect(entry) { contents = false; if (entry != null && entry.id.isNotEmpty()) { checked = false; report = null; report = ModJack.report(entry); checked = true } }
 
     val s = state
-    if (s != null) { Progress(s, onReady); return s.phase != ModJack.Phase.READY }
-    if (collections) { CollectionGet { collections = false }; return true }
+    StartAtTop(scroll, when { s != null -> "job ${s.phase}"; collections -> "collections"; entry != null -> "entry $contents"; files != null -> "files"; browsing -> "lists"; else -> "home" }, setOf("lists"))
+    if (s != null) {
+        val store = s.store
+        OnTop(remember(s.list, store, s.phase) { card(s.list, store?.let(ModJack::about) ?: ModJack.current(), job = true) })
+        Progress(s, onReady); return s.phase != ModJack.Phase.READY
+    }
+    if (collections) { CollectionGet(scroll) { collections = false }; return true }
     if (entry != null) {
+        OnTop(remember(entry, report, checked) { card(entry, report, checked) })
+        val onTop by Showcase.onTop.collectAsState()
         EntryRow(if (contents) "‹ BACK TO THE LIST" else "‹ BACK TO THE LISTS") { if (contents) contents = false else picked = null }
         SkyText("${entry.title}  ${entry.version}", 20.sp, Sky.Text, 1.sp, modifier = Modifier.padding(4.dp))
         val r = report
         if (contents && r != null) {
-            r.contents.take(MOST).forEach { SkyText(it, 13.sp, Sky.Dim, 0.5.sp, light = true, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)) }
-            if (r.contents.size > MOST) Note("And ${r.contents.size - MOST} more.")
+            r.mods.take(MOST).forEach { SkyText(it.name, 13.sp, Sky.Dim, 0.5.sp, light = true, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)) }
+            if (r.mods.size > MOST) Note("And ${r.mods.size - MOST} more.")
             return true
         }
-        if (entry.image.isNotEmpty()) CoilImage(imageModel = { entry.image }, imageOptions = ImageOptions(contentScale = ContentScale.Fit), modifier = Modifier.fillMaxWidth().height(130.dp).padding(vertical = 6.dp))
-        Note("by ${entry.author}. ${entry.description}", 6)
-        if (entry.tags.isNotEmpty()) Note(entry.tags.joinToString("  ·  "), 2)
+        if (onTop) { Note("by ${entry.author}", 1); TopScreenRow() }
+        if (!onTop && entry.image.isNotEmpty()) CoilImage(imageModel = { entry.image }, imageOptions = ImageOptions(contentScale = ContentScale.Fit), modifier = Modifier.fillMaxWidth().height(130.dp).padding(vertical = 6.dp))
+        if (!onTop) Note("by ${entry.author}. ${entry.description}", 6)
+        if (!onTop && entry.tags.isNotEmpty()) Note(entry.tags.joinToString("  ·  "), 2)
         val madeFor = r?.madeFor
-        val wrong = madeFor != null && !madeFor.startsWith(GameFolder.SUPPORTED_VERSION + ".") && madeFor != GameFolder.SUPPORTED_VERSION
+        val wrong = madeFor != null && !suits(madeFor)
         when {
             !checked -> Note("Checking which Skyrim it's made for…")
             wrong -> Note("Made for Skyrim $madeFor. This app plays ${GameFolder.SUPPORTED_VERSION}, so it can't be used.")
             else -> {
                 if (r != null && r.failed.isNotEmpty()) Note("Wabbajack says ${r.failed.size} of its files can't be downloaded at the moment (${r.failed.take(2).joinToString()}). You may have to find those yourself, or wait for the list's next version.", 5)
                 Note((if (madeFor == null) "It doesn't say which Skyrim it's made for. " else "Made for your Skyrim version. ") +
-                    "Mods install to internal storage (about ${gb(entry.installed)} or less). Where should the downloads go (up to ${gb(entry.downloads)})? They can be deleted once the list works.", 6)
+                    "Up to ${gb(entry.downloads)} to download, which can be deleted once the list works. The mods themselves go to internal storage (about ${gb(entry.installed)} or less).", 6)
                 EntryRow("MODS THE LIST HAS OFF", if (rest) "INSTALL TOO" else "LEAVE OUT") { rest = !rest }
-                ModJack.places(context).forEach { p -> EntryRow(p.label, "${gb(p.free)} FREE") { begin(entry, p.folder) } }
-                EntryRow("ANOTHER FOLDER", "CHOOSE") { folderPicker.launch(null) }
-                for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
                 val account by ModManager.account.collectAsState()
                 if (account?.premium != true) Note("Without Nexus Premium, Nexus asks you to press SLOW DOWNLOAD for each file: hundreds of times for most lists.")
+                DownloadTo(entry.downloads, entry.installed) { begin(entry, it) }
             }
         }
-        if (r != null && r.contents.isNotEmpty()) EntryRow("WHAT'S IN IT", "${r.contents.size} FILES") { contents = true }
+        if (r != null && r.mods.isNotEmpty()) EntryRow("WHAT'S IN IT", "${r.mods.size} MODS AND FILES") { contents = true }
         Links(entry.readme, entry.website, entry.discord)
         return true
     }
@@ -167,6 +246,7 @@ internal fun ModJackGet(onReady: (File) -> Unit): Boolean {
     val all = lists
     if (all == null) { Note(problem ?: "Getting the list gallery…"); return true }
     problem?.let { Note(it) }
+    if (ModJack.missed.isNotEmpty()) EntryRow("SOME LISTS ARE MISSING: ${ModJack.missed.size} PARTS OF THE GALLERY DIDN'T LOAD", "TRY AGAIN") { lists = null; again++ }
     fun lookForMod() { withMod = null; if (modSearch.isNotBlank()) { problem = "Looking through every list's mods…"; scope.launch { runCatching { ModJack.listsWith(modSearch) }.onSuccess { withMod = it; problem = null }.onFailure { problem = it.message } } } }
     // Typed on the bottom screen when there is one; otherwise in a box right here.
     fun type(label: String, now: String, change: (String) -> Unit, done: () -> Unit) { if (!BottomScreenHost.editText(label = label, initial = now, onChange = change, onDone = done)) typing = label }
@@ -233,9 +313,11 @@ internal fun ModJackList(store: File, inUse: String?, onPlay: () -> Unit, onDele
         logs.forEach { f -> EntryRow(f.name, android.text.format.DateUtils.getRelativeTimeSpanString(f.lastModified()).toString()) { crash = f } }
         return
     }
+    OnTop(remember(store, inUse, notes) { card(store.name, about, play = inUse != null, more = listOfNotNull(inUse?.let { "PROFILE" to it }), notes = notes.take(20)) })
     EntryRow("‹ BACK", onTap = onBack)
     SkyText("${store.name}  ${about?.version.orEmpty()}", 20.sp, Sky.Text, 1.sp, modifier = Modifier.padding(4.dp))
     EntryRow(if (inUse != null) "CHANGE PROFILE" else "PLAY THIS LIST", inUse ?: "CHOOSE A PROFILE", onPlay)
+    TopScreenRow()
     if (inUse != null) EntryRow("SWITCH MODS ON OR OFF") { switching = true }
     if (inUse != null) EntryRow("PUT THE LOAD ORDER BACK", "AS THE LIST CAME") { ModManager.linkList(LinkedList.Setup(store, inUse)) }
     if (about != null) {

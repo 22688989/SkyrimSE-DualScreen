@@ -49,7 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-private enum class ModTab(val label: String) { MODS("MODS"), LISTS("MOD LISTS"), LOAD_ORDER("LOAD ORDER"), DOWNLOADS("DOWNLOADS"), OPTIONS("OPTIONS") }
+private enum class ModTab(val label: String) { MODS("MODS"), MODJACK("MODJACK"), LISTS("MOD LISTS"), LOAD_ORDER("LOAD ORDER"), DOWNLOADS("DOWNLOADS"), OPTIONS("OPTIONS") }
 
 /** The Mod Manager hub on the bottom screen. */
 @Composable
@@ -64,8 +64,12 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
     val dirty by LoadOrder.dirty.collectAsState()
     val plugins by LoadOrder.plugins.collectAsState()
     val account by ModManager.account.collectAsState()
-    LaunchedEffect(gameDir) { ModManager.init(context); ModManager.refreshLinked(); ModManager.load(); LoadOrder.load(context, gameDir); LoadOrder.autoSort(gameDir) }
+    LaunchedEffect(gameDir) { ModJack.init(context); ModManager.refreshLinked(); ModManager.load(); LoadOrder.load(context, gameDir); LoadOrder.autoSort(gameDir) }
     LaunchedEffect(notice) { if (notice != null) { delay(3000); ModManager.clearNotice() } }
+    val job by ModJack.state.collectAsState()
+    val askedList by ModJack.asked.collectAsState()
+    val askedCollection by ModJack.askedCollection.collectAsState()
+    LaunchedEffect(askedList, askedCollection) { if (askedList != null || askedCollection != null) tab = ModTab.MODJACK }
     LaunchedEffect(tab) { if (tab == ModTab.DOWNLOADS) ModManager.load() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(ModManager::importArchive) }
@@ -106,9 +110,9 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 ModTab.entries.forEach { t ->
                     val sel = t == tab
-                    val badge = if (t == ModTab.DOWNLOADS && downloads.any { it.state == ModManager.DlState.DOWNLOADING }) " ●" else ""
-                    Box(Modifier.weight(if (t == ModTab.MODS || t == ModTab.OPTIONS) 0.8f else 1.1f).clickable { tab = t }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        SkyText(t.label + badge, if (sel) 14.sp else 13.sp, if (sel) Sky.Text else Sky.Dim, 1.5.sp)
+                    val badge = if ((t == ModTab.DOWNLOADS && downloads.any { it.state == ModManager.DlState.DOWNLOADING }) || (t == ModTab.MODJACK && job != null)) " ●" else ""
+                    Box(Modifier.weight(if (t == ModTab.MODS || t == ModTab.OPTIONS || t == ModTab.MODJACK) 0.9f else 1.1f).clickable { tab = t }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        SkyFitText(t.label + badge, if (sel) 14.sp else 13.sp, 9.sp, if (sel) Sky.Text else Sky.Dim, 1.sp, align = TextAlign.Center)
                     }
                 }
             }
@@ -116,20 +120,20 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     ModTab.MODS -> InstalledList(mods, onGetMods = { NexusActivity.open(context) })
+                    ModTab.MODJACK -> ModJackTab(linked, listChoice, { listChoice = it }, { listPicker.launch(null) }) { openList(it, stored = true) }
                     ModTab.LISTS -> ModListsTab()
                     ModTab.LOAD_ORDER -> LoadOrderList(context, gameDir)
-                    ModTab.DOWNLOADS -> DownloadsList(downloads, mods.map { it.archive }.toSet(), onKey = { NexusActivity.open(context) })
+                    ModTab.DOWNLOADS -> Column(Modifier.fillMaxSize()) {
+                        ModJackStrip { tab = ModTab.MODJACK }
+                        Box(Modifier.weight(1f)) { DownloadsList(downloads, mods.map { it.archive }.toSet(), other = job != null, onKey = { NexusActivity.open(context) }) }
+                    }
                     ModTab.OPTIONS -> ModOptions(
                         onInstallFile = { picker.launch(arrayOf("*/*")) },
                         onImportFolder = { folderPicker.launch(null) },
-                        linked = linked,
-                        choice = listChoice,
-                        onChoice = { listChoice = it },
-                        onPickList = { listPicker.launch(null) },
-                        onStoredList = { openList(it, stored = true) },
                     )
                 }
             }
+            if (tab != ModTab.MODJACK && tab != ModTab.DOWNLOADS) ModJackStrip { tab = ModTab.MODJACK }
             DownloadStrip(everything = false)
             val hint = when (tab) {
                 ModTab.LOAD_ORDER -> "Sorted automatically: masters first, each plugin after what it needs."
@@ -253,17 +257,12 @@ private fun ListEntryRow(e: ModLists.Entry, installed: Boolean, download: ModMan
 // ---------------------------------------------------------------- options
 
 @Composable
-private fun ModOptions(
-    onInstallFile: () -> Unit, onImportFolder: () -> Unit, linked: LinkedList.Setup?,
-    choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit,
-) {
+private fun ModOptions(onInstallFile: () -> Unit, onImportFolder: () -> Unit) {
     val values by LauncherSettings.values.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
         SectionHeader("ADD MODS")
         EntryRow("INSTALL FROM FILE", ".ZIP  .7Z  .RAR", onInstallFile)
         EntryRow("IMPORT FROM PC", "EXPERIMENTAL · MOD ORGANIZER FOLDER", onImportFolder)
-        SectionHeader("MODJACK (EXPERIMENTAL)")
-        ModJackLists(linked, choice, onChoice, onPickList, onStoredList)
         SectionHeader("NEXUS MODS")
         val adult = LauncherSettings.adultMods
         SelectorRow("SHOW ADULT-TAGGED MODS", adult.options, values[adult.key] ?: adult.default, { it.uppercase() }) { LauncherSettings.set(adult, it) }
@@ -273,8 +272,15 @@ private fun ModOptions(
 /** A list the player picked, waiting for how to bring it in ([move], unless it's [stored] already) and which profile. */
 private data class ListChoice(val source: File, val profiles: List<String>, val stored: Boolean, val move: Boolean? = null)
 
+/** Wabbajack lists and Nexus collections: finding, installing and playing them. */
 @Composable
-private fun ModJackLists(linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
+private fun ModJackTab(linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp)) { ModJackLists(scroll, linked, choice, onChoice, onPickList, onStoredList) }
+}
+
+@Composable
+private fun ModJackLists(scroll: androidx.compose.foundation.ScrollState, linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
     val context = LocalContext.current
     val busy by ModManager.busy.collectAsState()
     val idle = busy == null
@@ -285,7 +291,12 @@ private fun ModJackLists(linked: LinkedList.Setup?, choice: ListChoice?, onChoic
     val updates by ModJack.updates.collectAsState()
     val gone = deleting
     val one = opened?.takeIf { it in stored }
-    if (gone == null && (one == null || job != null) && choice == null && ModJackGet(onStoredList)) return
+    val page = "$gone|${choice != null}|$one"
+    LaunchedEffect(page) { scroll.scrollTo(0) }
+    if (gone == null && (one == null || job != null) && choice == null) {
+        if (job == null) SectionHeader("GET SOMETHING TO PLAY (EXPERIMENTAL)")
+        if (ModJackGet(scroll, onStoredList)) return
+    }
     when {
         gone != null -> {
             EntryRow("DELETE ${gone.name.uppercase()}", "CAN'T BE UNDONE") { deleting = null; ModManager.deleteList(gone) }
@@ -309,6 +320,7 @@ private fun ModJackLists(linked: LinkedList.Setup?, choice: ListChoice?, onChoic
         }
         one != null -> ModJackList(one, linked?.takeIf { it.source == one }?.profile, onPlay = { onStoredList(one) }, onDelete = { deleting = one }, onBack = { opened = null })
         else -> {
+            if (stored.isNotEmpty()) SectionHeader("INSTALLED")
             stored.forEach { s ->
                 EntryRow(s.name.uppercase(), if (s.name in updates) "UPDATE" else if (s == linked?.source) "IN USE" else ModJack.about(s)?.version) { opened = s }
             }
@@ -331,7 +343,7 @@ private fun InstalledList(mods: List<ModManager.InstalledMod>, onGetMods: () -> 
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 SkyText("NO MODS INSTALLED", 18.sp, Sky.Dim, 3.sp)
                 Spacer(Modifier.height(10.dp))
-                SkyText("Tap GET MODS to browse Nexus Mods on the top screen.\nMOD LISTS and OPTIONS have more ways to add mods.", 14.sp, Sky.Faint, 0.5.sp,
+                SkyText("Tap GET MODS to browse Nexus Mods on the top screen.\nMODJACK installs whole Wabbajack lists and Nexus collections.", 14.sp, Sky.Faint, 0.5.sp,
                     light = true, align = TextAlign.Center, maxLines = 3)
             }
         } else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -423,13 +435,13 @@ private fun LoadOrderList(context: android.content.Context, gameDir: String) {
 // ---------------------------------------------------------------- downloads
 
 @Composable
-private fun DownloadsList(downloads: List<ModManager.Download>, installed: Set<String>, onKey: () -> Unit) {
+private fun DownloadsList(downloads: List<ModManager.Download>, installed: Set<String>, other: Boolean, onKey: () -> Unit) {
     var selected by remember { mutableStateOf<String?>(null) }
     val sel = downloads.firstOrNull { it.id == selected }
     Column(Modifier.fillMaxSize()) {
         if (downloads.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                SkyText("NO DOWNLOADS", 18.sp, Sky.Dim, 3.sp)
+                SkyText(if (other) "NO OTHER DOWNLOADS" else "NO DOWNLOADS", 18.sp, Sky.Dim, 3.sp)
             }
         } else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(downloads, key = { it.id }) { d ->
