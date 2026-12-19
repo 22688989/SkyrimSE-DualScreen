@@ -76,7 +76,7 @@ ModJack for Android is this fork's way to download, install and play Wabbajack l
 1. Sign in to Nexus Mods (GET MODS). Nexus Premium downloads by itself. Without it, Nexus asks for a press of SLOW DOWNLOAD for every file.
 2. Mod Manager > MODJACK > GET A WABBAJACK LIST. The top screen shows the open list's picture, sizes, description, guide and mods (L1/R1 changes the page, up/down scrolls). The list must be made for Skyrim 1.7.104; the app checks. Your Skyrim folder must be unmodded and have the content the list needs, often the Anniversary Edition.
 3. Choose where the downloads go, then press START DOWNLOAD: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else.
-4. Wait. Progress is on the top screen, in MODJACK, in DOWNLOADS and in a notification. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
+4. Wait. Progress is on the top screen (time left, speed, every file and a log), in MODJACK, in DOWNLOADS and in a notification. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
 5. PLAY THIS LIST, choose a profile, then Play, and start a new game.
 
 Once the list works, its folder in `ModJack downloads` can be deleted. Keeping it makes updates and repairs much quicker.

@@ -69,6 +69,17 @@ goes on &amp; on. 2 * 3 * 4, *slanted*, snake_case_name
         assertEquals(3, MjGuide.blocks((1..9).joinToString("\n\n"), most = 3).size)
     }
     @Test fun modsTogether() = assertEquals(listOf(MjMod("A mod", 5, "x"), MjMod("b", 1)), MjMod.together(listOf(MjMod("b", 1), MjMod("A mod", 2), MjMod("a Mod", 3, "x"))))
+    @Test fun meter() {
+        var t = 0L; val m = MjMeter(30_000) { t }
+        assertEquals(-1, m.left(100)); m.add(0)
+        repeat(100) { t += 1000; m.add(2000) }
+        assertEquals(2000, m.speed()); assertEquals(50, m.left(100_000))
+        repeat(40) { t += 1000; m.add(500) }
+        assertEquals(500, m.speed())
+        t += 60_000; assertTrue(m.speed() < 100)
+        m.add(-5000); assertTrue(m.speed() >= 0)
+        assertEquals(listOf("…", "less than a minute", "2 min", "1 h 1 min"), listOf(-1L, 59, 120, 3660).map { MjMeter.time(it) })
+    }
     @Test fun bans() {
         val b = MjGallery.bans("# no\nbans:\n  - modholdmods.com\n  - \"*.Bad.org\" # why\n")
         assertEquals(listOf("modholdmods.com", "bad.org"), b)

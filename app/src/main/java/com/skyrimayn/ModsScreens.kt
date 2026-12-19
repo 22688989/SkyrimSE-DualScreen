@@ -79,6 +79,7 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
 
     val linked by ModManager.linked.collectAsState()
     var listChoice by remember { mutableStateOf<ListChoice?>(null) }
+    var openedList by remember { mutableStateOf<File?>(null) }
     fun openList(source: File, stored: Boolean) {
         scope.launch {
             runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -119,9 +120,9 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
             Rule()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    ModTab.MODS -> InstalledList(mods, onGetMods = { NexusActivity.open(context) })
-                    ModTab.MODJACK -> ModJackTab(linked, listChoice, { listChoice = it }, { listPicker.launch(null) }) { openList(it, stored = true) }
-                    ModTab.LISTS -> ModListsTab()
+                    ModTab.MODS -> linked?.let { l -> LinkedMods(l, own = mods.size) { openedList = l.source; tab = ModTab.MODJACK } } ?: InstalledList(mods, onGetMods = { NexusActivity.open(context) })
+                    ModTab.MODJACK -> ModJackTab(openedList, { openedList = it }, linked, listChoice, { listChoice = it }, { listPicker.launch(null) }) { openList(it, stored = true) }
+                    ModTab.LISTS -> ModListsTab(linked) { openedList = it; tab = ModTab.MODJACK }
                     ModTab.LOAD_ORDER -> LoadOrderList(context, gameDir)
                     ModTab.DOWNLOADS -> Column(Modifier.fillMaxSize()) {
                         ModJackStrip { tab = ModTab.MODJACK }
@@ -152,13 +153,14 @@ internal fun ModManagerPage(gameDir: String, onBack: () -> Unit) {
 // ---------------------------------------------------------------- mod lists
 
 @Composable
-private fun ModListsTab() {
+private fun ModListsTab(linked: LinkedList.Setup?, onStored: (File) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lists by ModLists.lists.collectAsState()
     val mods by ModManager.mods.collectAsState()
     var openName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { ModLists.load(context) }
+    val whole = remember(linked) { LinkedList.stored(context.filesDir) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { ModManager.postNotice(ModLists.import(context, uri)) }
     }
@@ -167,6 +169,16 @@ private fun ModListsTab() {
     val installed = mods.map { it.nexusId }.toSet()
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            items(whole, key = { "installed " + it.name }) { s ->
+                val about = remember(s) { ModJack.about(s) }
+                Row(Modifier.fillMaxWidth().clickable { onStored(s) }.padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SkyText(s.name, 18.sp, Sky.Text, 0.3.sp)
+                        SkyText(listOfNotNull("IN USE".takeIf { s == linked?.source }, if (about?.collection != null) "NEXUS COLLECTION" else "WABBAJACK LIST", about?.version).joinToString("  ·  "), 12.sp, Sky.Dim, 0.5.sp, light = true)
+                    }
+                    SkyText("›", 24.sp, Sky.Dim, 0.sp)
+                }
+            }
             items(lists, key = { (it.file?.name ?: "builtin") + it.name }) { list ->
                 Row(Modifier.fillMaxWidth().clickable { openName = list.name }.padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -274,20 +286,19 @@ private data class ListChoice(val source: File, val profiles: List<String>, val 
 
 /** Wabbajack lists and Nexus collections: finding, installing and playing them. */
 @Composable
-private fun ModJackTab(linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
+private fun ModJackTab(opened: File?, onOpened: (File?) -> Unit, linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp)) { ModJackLists(scroll, linked, choice, onChoice, onPickList, onStoredList) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp)) { ModJackLists(scroll, opened, onOpened, linked, choice, onChoice, onPickList, onStoredList) }
 }
 
 @Composable
-private fun ModJackLists(scroll: androidx.compose.foundation.ScrollState, linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
+private fun ModJackLists(scroll: androidx.compose.foundation.ScrollState, opened: File?, onOpened: (File?) -> Unit, linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
     val context = LocalContext.current
     val busy by ModManager.busy.collectAsState()
     val idle = busy == null
     val job by ModJack.state.collectAsState()
     val stored = remember(linked, idle, job?.phase) { LinkedList.stored(context.filesDir) }
     var deleting by remember { mutableStateOf<File?>(null) }
-    var opened by remember { mutableStateOf<File?>(null) }
     val updates by ModJack.updates.collectAsState()
     val gone = deleting
     val one = opened?.takeIf { it in stored }
@@ -318,11 +329,11 @@ private fun ModJackLists(scroll: androidx.compose.foundation.ScrollState, linked
             }
             EntryRow("CANCEL") { onChoice(null) }
         }
-        one != null -> ModJackList(one, linked?.takeIf { it.source == one }?.profile, onPlay = { onStoredList(one) }, onDelete = { deleting = one }, onBack = { opened = null })
+        one != null -> ModJackList(one, linked?.takeIf { it.source == one }?.profile, onPlay = { onStoredList(one) }, onDelete = { deleting = one }, onBack = { onOpened(null) })
         else -> {
             if (stored.isNotEmpty()) SectionHeader("INSTALLED")
             stored.forEach { s ->
-                EntryRow(s.name.uppercase(), if (s.name in updates) "UPDATE" else if (s == linked?.source) "IN USE" else ModJack.about(s)?.version) { opened = s }
+                EntryRow(s.name.uppercase(), if (s.name in updates) "UPDATE" else if (s == linked?.source) "IN USE" else ModJack.about(s)?.version) { onOpened(s) }
             }
             if (linked != null) EntryRow("SWITCH LIST OFF", "BACK TO MY OWN MODS") { ModManager.unlinkList() }
             EntryRow("ADD FROM A FOLDER", "INSTALLED ON A PC", onPickList)
@@ -331,6 +342,27 @@ private fun ModJackLists(scroll: androidx.compose.foundation.ScrollState, linked
 }
 
 // ---------------------------------------------------------------- installed mods
+
+/** The mods of the list or collection that's in use. They're kept with the list, apart from the player's own. */
+@Composable
+private fun LinkedMods(s: LinkedList.Setup, own: Int, onOpen: () -> Unit) {
+    val all by androidx.compose.runtime.produceState<List<Pair<String, Boolean>>?>(null, s) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { LinkedList.mods(s) }.getOrDefault(emptyList()) }
+    }
+    Column(Modifier.fillMaxSize()) {
+        EntryRow(s.name.uppercase(), all?.let { l -> "${l.count { it.second }} OF ${l.size} MODS ON" } ?: "…", onOpen)
+        if (own > 0) Note("Your own $own mods are off while this list is in use.")
+        Rule(color = Sky.Faint)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            items(all.orEmpty()) { (name, on) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) { DiamondMark(on, if (on) Sky.Text else Sky.Faint) }
+                    SkyText(name, 16.sp, if (on) Sky.Text else Sky.Dim, 0.3.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun InstalledList(mods: List<ModManager.InstalledMod>, onGetMods: () -> Unit) {

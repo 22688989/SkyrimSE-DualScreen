@@ -5,7 +5,8 @@
 - **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > MODJACK > GET A WABBAJACK LIST). Downloads can go to an SD card.
 - Lists can be searched and filtered, installed from a `.wabbajack` file or link, updated, checked and repaired.
 - **Nexus collections can be downloaded, installed, updated and played** (GET A NEXUS COLLECTION), with the author's installer choices, patches, conflict rules and load order.
-- The top screen shows the open list's picture, sizes, description, guide and mods, and the progress of a download.
+- The top screen shows the open list's picture, sizes, description, guide and mods, and a download's time left, speed, files and log.
+- The MODS tab shows the mods of the list in use, and MOD LISTS the installed lists.
 - Mods in a list or collection can be switched on or off.
 - Compatibility fixes from Jackify are applied to lists.
 - A Mod Organizer folder from a PC can be moved or copied in and played with its own profiles and load order.

@@ -27,6 +27,8 @@ internal class MjDownload(
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
     /** Called with the size of every piece that arrived; waits when that's faster than the player wants. */
     private val pace: (Int) -> Unit = {},
+    /** Told when something goes wrong and is tried again. */
+    private val said: (String) -> Unit = {},
 ) {
     /** This file has to be downloaded by the player, at [page]. */
     class ByHand(val page: String) : IOException("Has to be downloaded by hand")
@@ -72,6 +74,7 @@ internal class MjDownload(
                 }
                 val wait = if (e is Http && e.code == 429) maxOf(e.wait, 60_000) else 1000L shl minOf(tries, 5)
                 tries++
+                said("${a.name}: ${text.ifEmpty { e.javaClass.simpleName }}. Trying again in ${wait / 1000} s.")
                 pause(wait)
             }
         }
@@ -177,6 +180,31 @@ internal class MjDownload(
             val safe = a.name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().trimEnd('.').ifEmpty { "file" }.let { if (it.length > 180) it.take(90) + "~" + it.takeLast(80) else it }
             if (all.count { it.name.equals(a.name, true) } < 2) return safe
             return java.lang.Long.toHexString(a.hash) + "-" + safe
+        }
+    }
+}
+
+/** How fast something goes lately, and how long the rest will take. Only what's added counts, not what was there already. */
+internal class MjMeter(private val window: Long = 30_000, private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private val samples = ArrayDeque<Pair<Long, Long>>()
+    private var sum = 0L
+    @Synchronized fun add(amount: Long) { sum += amount.coerceAtLeast(0); tick() }
+    @Synchronized private fun tick() {
+        val t = now()
+        if (samples.isEmpty() || t - samples.last().first >= 500) samples.addLast(t to sum)
+        while (samples.size > 2 && t - samples[1].first >= window) samples.removeFirst()
+    }
+    /** A second, over the last half minute. */
+    @Synchronized fun speed(): Long { tick(); val (t, s) = samples.first(); val ms = now() - t; return if (ms < 1000) 0 else (sum - s) * 1000 / ms }
+    /** Seconds for [rest], or -1 when there's nothing to go by yet. */
+    fun left(rest: Long): Long { val v = speed(); return if (v <= 0) -1 else rest / v }
+
+    companion object {
+        fun time(seconds: Long) = when {
+            seconds < 0 -> "…"
+            seconds < 60 -> "less than a minute"
+            seconds < 3600 -> "${seconds / 60} min"
+            else -> "${seconds / 3600} h ${seconds % 3600 / 60} min"
         }
     }
 }

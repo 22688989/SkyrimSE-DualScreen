@@ -51,6 +51,20 @@ object ModJack {
     data class State(val list: String, val phase: Phase, val title: String, val detail: String = "", val progress: Float = -1f,
                      val byHand: List<Hand> = emptyList(), val store: File? = null, val lines: List<String> = emptyList(), val canSkip: Boolean = false)
 
+    /** A file being downloaded now. */
+    data class Active(val name: String, val got: Long, val size: Long)
+    /** How the job is going: [speed] in bytes a second over the last half minute, [left] in seconds (-1: not known yet), [limit]: the player's own speed limit. */
+    data class Live(val speed: Long, val left: Long, val since: Long, val active: List<Active> = emptyList(), val done: Int = 0, val all: Int = 0, val failed: Int = 0, val limit: String? = null)
+    data class Said(val at: Long, val text: String)
+
+    private val _live = MutableStateFlow<Live?>(null)
+    val live: StateFlow<Live?> = _live
+    private val _log = MutableStateFlow<List<Said>>(emptyList())
+    /** What the job did, oldest first. */
+    val log: StateFlow<List<Said>> = _log
+    private fun note(text: String) { Timber.i("ModJack: $text"); _log.update { (if (it.size >= 400) it.drop(it.size - 399) else it) + Said(System.currentTimeMillis(), text) } }
+    private var stage = ""
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow<State?>(null)
     val state: StateFlow<State?> = _state
@@ -296,6 +310,7 @@ object ModJack {
     fun start(context: Context, e: MjEntry, folder: File, more: Map<String, String> = emptyMap()) {
         init(context)
         if (working) return
+        _log.value = emptyList(); stage = ""
         jobFile().parentFile?.mkdirs()
         val p = Properties()
         mapOf("title" to e.title, "url" to e.url, "hash" to e.hash, "size" to "${e.size}", "folder" to folder.path, "id" to e.id, "version" to e.version, "readme" to e.readme, "website" to e.website, "discord" to e.discord,
@@ -313,12 +328,16 @@ object ModJack {
         val job = job() ?: return
         if (working) return
         working = true; stop = false
+        note("${job.title} ${job.about.getProperty("version").orEmpty()}, downloads go to ${job.folder.path}")
         show(job, "STARTING")
         startService()
         scope.launch {
             try { if (job.url.startsWith(NEXUS)) runCollection(job) else run(job) } catch (e: Throwable) {
                 Timber.w(e, "ModJack: ${job.title} stopped")
                 val why = if (e is MjInstaller.Stopped) (if (ModManager.gameRunning()) "Skyrim is running. Carry on when it's closed." else "") else if (e is OutOfMemoryError) "Not enough memory. Close other apps and carry on." else e.message ?: e.toString()
+                note(if (e is MjInstaller.Stopped) "Paused. $why".trim() else "Stopped: $why")
+                (e as? Trouble)?.lines?.take(40)?.forEach { note("  $it") }
+                _live.value = null
                 _state.value = State(job.title, Phase.STOPPED, if (e is MjInstaller.Stopped) "PAUSED" else "STOPPED", why, lines = (e as? Trouble)?.lines.orEmpty())
             } finally {
                 working = false   // ModJackService notices and ends itself: stopping it before it has started would crash the app
@@ -344,7 +363,23 @@ object ModJack {
     /** The finished list has been picked up by the screen. */
     fun done() { if (_state.value?.phase.let { it == Phase.READY || it == Phase.CHECKED }) _state.value = null }
 
-    private fun show(j: Job, title: String, detail: String = "", progress: Float = -1f) { _state.value = State(j.title, Phase.WORKING, title, detail, progress) }
+    private fun show(j: Job, title: String, detail: String = "", progress: Float = -1f, live: Live? = null) {
+        val s = title.takeWhile { !it.isDigit() }.trim()
+        if (s != stage) { stage = s; note(s.lowercase().replaceFirstChar { it.uppercase() }) }
+        _live.value = live
+        _state.value = State(j.title, Phase.WORKING, title, detail, progress)
+    }
+    /** Progress of an install, with the time that's left. Every new [what] goes in the log. */
+    private class Building(private val job: Job) {
+        private val meter = MjMeter(); private val since = System.currentTimeMillis(); private var last = -1L; private var name = ""
+        fun at(title: String, what: String, done: Long, total: Long) {
+            if (last >= 0) meter.add(done - last)
+            last = done
+            if (what != name) { name = what; if (what.isNotEmpty()) note("Installing $what") }
+            val left = if (total > 0) meter.left(total - done) else -1
+            show(job, title, what + if (left >= 0) "  ·  ${MjMeter.time(left)} left" else "", if (total > 0) done.toFloat() / total else -1f, Live(0, left, since))
+        }
+    }
     private fun halted() = stop || ModManager.gameRunning()
     private fun gb(b: Long) = "%.1f".format(b / 1e9)
 
@@ -394,9 +429,8 @@ object ModJack {
             if (i % 20 == 0) show(job, "CHECKING DOWNLOADS", "$i of ${wanted.size}", i.toFloat() / wanted.size)
         }
 
-        val installer = MjInstaller(list, store, game, job.folder.path, MjUnpack(LibArchive), { found[it.hash] }, ::halted, plan.paths) { done, total, what ->
-            show(job, "INSTALLING  ${gb(done)} OF ${gb(total)} GB", what, if (total > 0) done.toFloat() / total else -1f)
-        }
+        val building = Building(job)
+        val installer = MjInstaller(list, store, game, job.folder.path, MjUnpack(LibArchive), { found[it.hash] }, ::halted, plan.paths) { done, total, what -> building.at("INSTALLING  ${gb(done)} OF ${gb(total)} GB", what, done, total) }
         val missing = wanted.filter { !found.containsKey(it.hash) }
         missing.filter { it.source.type in NOWHERE }.takeIf { it.isNotEmpty() }
             ?.let { l -> throw Trouble("${l.size} files can't be downloaded from anywhere. Creation Club content has to be bought and downloaded in the game first.", l.map { it.name }) }
@@ -420,6 +454,7 @@ object ModJack {
         _updates.value = _updates.value - job.name
         LinkedList.finish(app.filesDir, job.name)
         jobFile().delete()
+        note("Ready to play")
         _state.value = State(job.title, Phase.READY, "READY", store = store)
     }
 
@@ -475,7 +510,8 @@ object ModJack {
         val selected = c.mods.filter { (!it.optional || it.key in optional) && id(it) !in skipped }
         val found = ConcurrentHashMap<Long, File>()
         val store = LinkedList.storeNamed(app.filesDir, job.name)
-        val installer = NxInstaller(c, selected, store, game, parts, unpack, ModManager::mapArchive, { found[archives.getValue(it).hash] }, ::halted) { i, n, name -> show(job, "INSTALLING MOD ${i + 1} OF $n", name, i.toFloat() / n) }
+        val building = Building(job)
+        val installer = NxInstaller(c, selected, store, game, parts, unpack, ModManager::mapArchive, { found[archives.getValue(it).hash] }, ::halted) { i, n, name -> building.at("INSTALLING MOD ${i + 1} OF $n", name, i.toLong(), n.toLong()) }
         val todo = installer.todo()
 
         val wanted = todo.filter { it.from != "bundle" }.map { archives.getValue(it) }.distinctBy { it.hash }
@@ -520,6 +556,7 @@ object ModJack {
         LinkedList.finish(app.filesDir, job.name)
         jobFile().delete()
         File(home(), "collection").deleteRecursively()
+        note("Ready to play")
         _state.value = State(job.title, Phase.READY, "READY", store = store, lines = notes)
     }
 
@@ -549,37 +586,48 @@ object ModJack {
         val failed = java.util.Collections.synchronizedList(ArrayList<String>())
         val inARow = AtomicInteger()
         val began = System.currentTimeMillis()
-        val before = missing.sumOf { minOf(it.size, File(names.getValue(it).path + ".part").length()) }
+        val meter = MjMeter()
+        val active = ConcurrentHashMap<Long, MjArchive>()
+        note("${missing.size} files to download, ${gb(total)} GB, ${LauncherSettings.get(LauncherSettings.listDownloads)} at once")
         var shown = 0L
         fun report() {
             val now = System.currentTimeMillis()
             if (now - shown < 500) return
             shown = now
             val got = bytes.values.sum()
-            val speed = (got - before).coerceAtLeast(0) / 1e6 / ((now - began) / 1000.0).coerceAtLeast(1.0)
-            show(job, "DOWNLOADING  ${gb(got)} OF ${gb(total)} GB", "${count.get()} of ${missing.size} files  ·  ${"%.0f".format(speed)} MB/s", got.toFloat() / total)
+            val left = meter.left(total - got)
+            val limit = LauncherSettings.get(LauncherSettings.listSpeed).takeIf { it[0].isDigit() }
+            val live = Live(meter.speed(), left, began, active.values.map { Active(it.name, bytes[it.hash] ?: 0, it.size) }.sortedBy { it.name.lowercase() }, count.get(), missing.size, failed.size, limit)
+            show(job, "DOWNLOADING  ${gb(got)} OF ${gb(total)} GB", "${count.get()} of ${missing.size} files  ·  ${"%.1f".format(live.speed / 1e6)} MB/s" + (if (limit != null) " (your limit: $limit)" else "") + if (left >= 0) "  ·  ${MjMeter.time(left)} left" else "", got.toFloat() / total, live)
         }
         val pool = Executors.newFixedThreadPool(LauncherSettings.get(LauncherSettings.listDownloads).toIntOrNull() ?: 3)
         try {
             val jobs = missing.map { a ->
                 pool.submit {
                     val to = names.getValue(a)
+                    val start = System.currentTimeMillis()
+                    active[a.hash] = a
                     try {
-                        val hash = download.fetch(a, to) { bytes[a.hash] = it; report() }
+                        var fresh = 0L
+                        val hash = download.fetch(a, to) { n -> bytes.put(a.hash, n)?.let { old -> if (n > old) { fresh += n - old; meter.add(n - old) } }; report() }
                         LinkedList.settle(to)
                         hashes.put(to, hash)
                         found[a.hash] = to
                         bytes[a.hash] = a.size; count.incrementAndGet(); inARow.set(0)
-                    } catch (e: MjDownload.ByHand) { hand += byHand(a, e.page) } catch (e: MjInstaller.Stopped) { throw e } catch (e: MjDownload.Final) { throw IOException("${a.name}: ${e.message}", e) } catch (e: Exception) {
+                        val s = (System.currentTimeMillis() - start).coerceAtLeast(1)
+                        note("Downloaded ${a.name}, ${"%.1f".format(a.size / 1e6)} MB in ${"%.1f".format(s / 1000.0)} s (${"%.1f".format(fresh / 1000.0 / s)} MB/s)")
+                    } catch (e: MjDownload.ByHand) { hand += byHand(a, e.page); note("${a.name} has to be downloaded by you") } catch (e: MjInstaller.Stopped) { throw e } catch (e: MjDownload.Final) { throw IOException("${a.name}: ${e.message}", e) } catch (e: Exception) {
                         if (Thread.currentThread().isInterrupted || e is InterruptedException) throw MjInstaller.Stopped()
                         // One bad file shouldn't stop a night's downloads; a dead connection should.
                         Timber.w(e, "ModJack: ${a.name}")
                         failed += "${a.name}: ${e.message}"
+                        note("Failed: ${a.name}: ${e.message}")
                         if (inARow.incrementAndGet() >= 10) throw IOException("Downloads keep failing (${e.message}). Check the connection, then carry on.", e)
-                    }
+                    } finally { active.remove(a.hash) }
                 }
             }
-            for (j in jobs) j.get()
+            // Looked at every second, so the numbers also move when nothing arrives.
+            for (j in jobs) while (true) try { j.get(1, TimeUnit.SECONDS); break } catch (e: java.util.concurrent.TimeoutException) { report() }
         } catch (e: ExecutionException) { throw e.cause ?: e } finally { pool.shutdownNow(); pool.awaitTermination(2, TimeUnit.MINUTES) }
         if (failed.isNotEmpty()) throw Trouble("${failed.size} of ${missing.size} files couldn't be downloaded. CARRY ON tries them again.", failed.toList())
         return hand.toList()
@@ -600,7 +648,7 @@ object ModJack {
                 when (e.message) { "PREMIUM_ONLY" -> null; "Nexus said 429" -> throw MjDownload.Http(429, 60_000); "Nexus said 404" -> throw MjDownload.Http(404, 0); "That API key wasn't accepted" -> throw MjDownload.Final(e.message!!); else -> throw e }
             }
         }
-    }, ::halted, pace = pace::took)
+    }, ::halted, pace = pace::took, said = ::note)
     private val pace = MjPace { (LauncherSettings.get(LauncherSettings.listSpeed).substringBefore(' ').toLongOrNull() ?: 0) * 1_000_000 }
 
     /** Looks for files the player downloads with a browser, so CHECK AGAIN isn't needed. */

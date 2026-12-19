@@ -757,11 +757,12 @@ private fun TitleScreen(onPlay: () -> Unit, hint: String?, busy: Boolean, refres
         val plugins by LoadOrder.plugins.collectAsState()
         val modsOn = LauncherSettings.get(LauncherSettings.mods) == "Enabled"
         val mods by ModManager.mods.collectAsState()
-        LaunchedEffect(Unit) { ModManager.load(); GameFolder.modded()?.let { LoadOrder.load(context, it) } }
+        val inUse by ModManager.linked.collectAsState()
+        LaunchedEffect(Unit) { ModManager.refreshLinked(); ModManager.load(); GameFolder.modded()?.let { LoadOrder.load(context, it) } }
         // Mods, not plugins: SKSE plugins and frameworks have no plugin file but are just as active.
         val active = mods.size.takeIf { it > 0 } ?: plugins.count { !it.locked && it.active }
         Column(Modifier.align(Alignment.BottomEnd).padding(28.dp), horizontalAlignment = Alignment.End) {
-            SkyText(if (!modsOn) "MODS OFF" else if (active == 0) "NO MODS" else "$active MOD${if (active == 1) "" else "S"} ACTIVE", 11.sp, Sky.Dim, 3.sp)
+            SkyText(if (!modsOn) "MODS OFF" else if (inUse != null) "PLAYING ${inUse?.name?.uppercase()}" else if (active == 0) "NO MODS" else "$active MOD${if (active == 1) "" else "S"} ACTIVE", 11.sp, Sky.Dim, 3.sp)
             SkyText("SKYRIM SE  ·  DUAL SCREEN", 11.sp, Sky.Faint, 4.sp)
         }
     }

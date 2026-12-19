@@ -355,6 +355,9 @@ private fun Progress(s: ModJack.State, onReady: (File) -> Unit) {
                 if (s.progress >= 0f) LinearProgressIndicator(progress = { s.progress }, color = Sky.Text, trackColor = Sky.Faint, modifier = bar)
                 else LinearProgressIndicator(color = Sky.Text, trackColor = Sky.Faint, modifier = bar)
                 EntryRow("PAUSE", "CARRIES ON WHERE IT STOPPED") { ModJack.pause() }
+                TopScreenRow()
+                val values by LauncherSettings.values.collectAsState()
+                LauncherSettings.listSpeed.let { c -> (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } } }
             }
             ModJack.Phase.STOPPED -> {
                 EntryRow("CARRY ON") { ModJack.resume(context) }

@@ -54,7 +54,7 @@ class ModJackService : Service() {
         val s = ModJack.state.value
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(s?.list ?: "ModJack").setContentText(s?.title.orEmpty())
+            .setContentTitle(s?.list ?: "ModJack").setContentText(listOfNotNull(s?.title, ModJack.live.value?.left?.takeIf { it >= 0 }?.let { MjMeter.time(it) + " left" }).joinToString("  ·  "))
             .setProgress(1000, ((s?.progress ?: 0f) * 1000).toInt().coerceAtLeast(0), (s?.progress ?: -1f) < 0f)
             .setOngoing(true).setOnlyAlertOnce(true).setPriority(NotificationCompat.PRIORITY_LOW).setContentIntent(open).build()
     }

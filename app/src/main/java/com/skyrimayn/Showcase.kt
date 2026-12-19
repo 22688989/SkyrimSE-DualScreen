@@ -44,14 +44,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the top screen tells about the list or collection that's open on the bottom screen. */
 internal object Showcase {
-    enum class Tab(val label: String) { ABOUT("ABOUT"), GUIDE("GUIDE"), MODS("MODS") }
+    enum class Tab(val label: String) { LOG("PROGRESS"), ABOUT("ABOUT"), GUIDE("GUIDE"), MODS("MODS") }
 
     /** [job]: it's being installed, so its progress is shown. [play]: it's in use, so Play is shown. [guide]: its readme's address. */
     data class Card(
         val title: String, val by: String = "", val image: String = "", val about: String = "", val facts: List<Pair<String, String>> = emptyList(),
         val tags: List<String> = emptyList(), val notes: List<String> = emptyList(), val mods: List<MjMod> = emptyList(), val guide: String = "",
         val job: Boolean = false, val play: Boolean = false,
-    ) { val tabs = listOfNotNull(Tab.ABOUT, Tab.GUIDE.takeIf { MjGuide.source(guide) != null }, Tab.MODS.takeIf { mods.isNotEmpty() }) }
+    ) { val tabs = listOfNotNull(Tab.LOG.takeIf { job }, Tab.ABOUT, Tab.GUIDE.takeIf { MjGuide.source(guide) != null }, Tab.MODS.takeIf { mods.isNotEmpty() }) }
 
     val card = MutableStateFlow<Card?>(null)
     val tab = MutableStateFlow(Tab.ABOUT)
@@ -67,7 +67,7 @@ internal object Showcase {
 /** Shows [card] on the top screen for as long as this is on the bottom one. */
 @Composable
 internal fun OnTop(card: Showcase.Card) {
-    LaunchedEffect(card.title) { Showcase.tab.value = Showcase.Tab.ABOUT }
+    LaunchedEffect(card.title, card.job) { Showcase.tab.value = card.tabs.first() }
     LaunchedEffect(card) { Showcase.card.value = card }
     DisposableEffect(Unit) { onDispose { Showcase.close() } }
 }
@@ -91,7 +91,7 @@ private fun Plain(text: String, size: TextUnit, color: Color, light: Boolean = t
 @Composable
 internal fun TopDetails(card: Showcase.Card, play: @Composable () -> Unit) {
     val wanted by Showcase.tab.collectAsState()
-    val tab = wanted.takeIf { it in card.tabs } ?: Showcase.Tab.ABOUT
+    val tab = wanted.takeIf { it in card.tabs } ?: card.tabs.first()
     val list = remember(card.title, tab) { LazyListState() }
     LaunchedEffect(list) { Showcase.scroll.collect { list.animateScrollBy(it * 320f) } }
     var guide by remember(card.guide) { mutableStateOf<List<MjGuide.Block>?>(null) }
@@ -99,6 +99,9 @@ internal fun TopDetails(card: Showcase.Card, play: @Composable () -> Unit) {
     LaunchedEffect(card.guide, tab) {
         if (tab == Showcase.Tab.GUIDE && guide == null) { guideProblem = null; runCatching { ModJack.guide(card.guide) }.onSuccess { guide = it }.onFailure { guideProblem = "The guide can't be loaded (${it.message}). READ ITS GUIDE on the bottom screen opens it in the browser." } }
     }
+    val log by ModJack.log.collectAsState()
+    val live by ModJack.live.collectAsState()
+    val clock = remember { java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT) }
     Row(Modifier.fillMaxSize().background(Color(0xFF0B0B0D)).padding(horizontal = 28.dp, vertical = 20.dp)) {
         Column(Modifier.weight(0.38f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 24.dp)) {
             if (card.image.isNotEmpty()) CoilImage(imageModel = { card.image }, imageOptions = ImageOptions(contentScale = ContentScale.Fit), modifier = Modifier.fillMaxWidth().height(150.dp).padding(bottom = 10.dp))
@@ -129,6 +132,17 @@ internal fun TopDetails(card: Showcase.Card, play: @Composable () -> Unit) {
             Rule(color = Sky.Faint)
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), state = list) {
                 when (tab) {
+                    Showcase.Tab.LOG -> {
+                        val now = live?.active.orEmpty()
+                        if (now.isNotEmpty()) { item { SectionHeader("DOWNLOADING NOW") }; items(now) { ActiveRow(it) } }
+                        item { SectionHeader("LOG") }
+                        items(log.asReversed()) { l ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                Plain(clock.format(java.util.Date(l.at)), 12.sp, Sky.Faint, modifier = Modifier.padding(end = 10.dp))
+                                Plain(l.text, 13.sp, Sky.Body, maxLines = 3, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                     Showcase.Tab.ABOUT -> {
                         items(card.notes) { SkyText(it, 15.sp, Sky.Text, 0.5.sp, maxLines = 8, modifier = Modifier.padding(bottom = 10.dp)) }
                         if (card.about.isNotBlank()) item { Plain(card.about.trim(), 16.sp, Sky.Body) }
@@ -164,13 +178,39 @@ private fun ModRow(m: MjMod) {
 }
 
 @Composable
+private fun Figure(label: String, value: String, modifier: Modifier) {
+    Column(modifier) { SkyText(label, 10.sp, Sky.Dim, 1.5.sp); SkyFitText(value, 18.sp, 11.sp, Sky.Text, 0.5.sp) }
+}
+
+@Composable
+private fun ActiveRow(a: ModJack.Active) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Plain(a.name, 14.sp, Sky.Text, light = false, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 10.dp))
+            Plain(if (a.size > 0) "${gb(a.got)} of ${gb(a.size)}  ·  ${a.got * 100 / a.size}%" else gb(a.got), 13.sp, Sky.Dim, maxLines = 1)
+        }
+        if (a.size > 0) LinearProgressIndicator(progress = { (a.got.toFloat() / a.size).coerceIn(0f, 1f) }, color = Sky.Body, trackColor = Sky.Faint, modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(2.dp))
+    }
+}
+
+@Composable
 private fun JobProgress() {
     val state by ModJack.state.collectAsState()
+    val live by ModJack.live.collectAsState()
     val s = state ?: return
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         SkyText(s.title, 20.sp, Sky.Text, 2.sp)
         if (s.detail.isNotEmpty()) SkyText(s.detail, 15.sp, Sky.Body, 0.5.sp, light = true, maxLines = 4)
         JobBar(s)
+        live?.let { l ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Figure("TIME LEFT", MjMeter.time(l.left), Modifier.weight(1.3f))
+                if (l.all > 0) { Figure("SPEED", "%.1f MB/s".format(l.speed / 1e6), Modifier.weight(1f)); Figure("FILES", "${l.done} OF ${l.all}", Modifier.weight(1f)) }
+                Figure("RUNNING FOR", MjMeter.time((System.currentTimeMillis() - l.since) / 1000), Modifier.weight(1.3f))
+            }
+            if (l.limit != null) SkyText("You limited the speed to ${l.limit}. DOWNLOAD SPEED on the bottom screen changes it.", 14.sp, Sky.Text, 0.5.sp, maxLines = 2)
+            if (l.failed > 0) SkyText("${l.failed} files failed so far. They're tried again with CARRY ON.", 14.sp, Sky.Health, 0.5.sp, maxLines = 2)
+        }
         when (s.phase) {
             ModJack.Phase.WORKING -> SkyText("Pause it on the bottom screen. It also goes on while you use other apps.", 12.sp, Sky.Dim, 0.5.sp, light = true, maxLines = 2)
             ModJack.Phase.READY -> SkyText("Press PLAY THIS LIST on the bottom screen.", 14.sp, Sky.Body, 0.5.sp, light = true)
