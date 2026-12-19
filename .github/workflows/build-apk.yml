@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [wabbajack-linked-lists]
+    branches: [droidjack]
 
 permissions:
   contents: read
@@ -51,13 +51,13 @@ jobs:
         # Anyone signed in to GitHub can download a public repository's artifacts, and the APK has libraries that may not be shared.
         if: steps.key.outputs.ready == 'true' && github.event.repository.private
         with:
-          name: SkyrimSE-DualScreen-wabbajack
+          name: SkyrimSE-DualScreen-DroidJack
           path: app/build/outputs/apk/modern/release/*.apk
           if-no-files-found: error
       - name: Test
         run: >
           ./gradlew :app:testModernDebugUnitTest --console=plain
-          --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.Wj*' --tests 'com.skyrimayn.Nx*'
+          --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.Dj*' --tests 'com.skyrimayn.Nx*'
           --tests 'com.skyrimayn.LoadOrder*' --tests 'com.skyrimayn.SksePluginsTest'
           --tests 'com.skyrimayn.GameExitWatchTest' --tests 'com.skyrimayn.WineDialogsTest' --tests 'com.skyrimayn.WineLogTest'
           --tests 'app.gamenative.utils.FileUtilsPatternTest'

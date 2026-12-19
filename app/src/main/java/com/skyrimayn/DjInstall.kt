@@ -9,33 +9,33 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipFile
 
 /** Where an archive comes from. [type] is Wabbajack's name for the site: Nexus, Http, GameFileSource... */
-internal class WjSource(val type: String, private val fields: Map<String, Any?>) {
+internal class DjSource(val type: String, private val fields: Map<String, Any?>) {
     fun text(key: String) = fields[key] as? String ?: ""
     fun long(key: String) = text(key).toLongOrNull() ?: 0L
     @Suppress("UNCHECKED_CAST") fun list(key: String) = (fields[key] as? List<String?>).orEmpty().filterNotNull()
 }
 /** [md5] is for files that aren't known by xxHash (Nexus collections, where [hash] is only a number for the file): the MD5, or empty when only the size can be checked. */
-internal class WjArchive(val hash: Long, val name: String, val size: Long, val source: WjSource, val md5: String? = null) {
+internal class DjArchive(val hash: Long, val name: String, val size: Long, val source: DjSource, val md5: String? = null) {
     val isGameFile get() = source.type == "GameFileSource"
     val gamePath get() = source.text("GameFile").replace('\\', '/')
 }
 
-internal enum class WjKind { PLAIN, PATCHED, TEXTURE, INLINE, REMAPPED }
+internal enum class DjKind { PLAIN, PATCHED, TEXTURE, INLINE, REMAPPED }
 /** One file the list installs. [path] leads to it inside the archive, through archives in archives. */
-internal class WjFile(
-    val kind: WjKind, val to: String, val hash: Long, val size: Long,
+internal class DjFile(
+    val kind: DjKind, val to: String, val hash: Long, val size: Long,
     val archive: Long = 0, val path: List<String> = emptyList(), val data: String = "", val sourceHash: Long = 0,
     val width: Int = 0, val height: Int = 0, val mips: Int = 0,
 )
-internal class WjBsa(val to: String, val size: Long, val id: String, val version: Int, val flags: Int, val fileFlags: Int, val files: List<Pair<String, Boolean>>, val hash: Long = 0)
-internal class WjMerge(val to: String, val hash: Long, val size: Long, val patch: String, val sources: List<String>)
+internal class DjBsa(val to: String, val size: Long, val id: String, val version: Int, val flags: Int, val fileFlags: Int, val files: List<Pair<String, Boolean>>, val hash: Long = 0)
+internal class DjMerge(val to: String, val hash: Long, val size: Long, val patch: String, val sources: List<String>)
 
 /**
  * A .wabbajack file, cut down to what the game needs: the mods any profile uses, the profiles, overwrite and the
  * list's own game folder. Mod Organizer itself and the PC tools a list brings are left out, and so are their downloads.
  * Read twice, piece by piece: first for the profiles, then for the files.
  */
-internal class WjList(val file: File, /** Also the mods that every profile has switched off. */ private val everything: Boolean = false) {
+internal class DjList(val file: File, /** Also the mods that every profile has switched off. */ private val everything: Boolean = false) {
     var name = ""; private set
     var version = ""; private set
     var gameType = ""; private set
@@ -49,12 +49,12 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
     var madeFor: String? = null; private set
     /** Some lists keep Mod Organizer and everything else in a folder of their own ("files/"): it's left off all paths. */
     private var base = ""
-    val archives = HashMap<Long, WjArchive>()
-    val files = ArrayList<WjFile>()
-    val bsas = ArrayList<WjBsa>()
-    val merges = ArrayList<WjMerge>()
+    val archives = HashMap<Long, DjArchive>()
+    val files = ArrayList<DjFile>()
+    val bsas = ArrayList<DjBsa>()
+    val merges = ArrayList<DjMerge>()
     /** Files of the list's own game folder that are the player's own files: checked, never copied. */
-    val ownFiles = ArrayList<WjArchive>()
+    val ownFiles = ArrayList<DjArchive>()
     /** "Stock Game" or similar, which can be a folder in a folder; null when the list uses the player's folder. */
     var stock: String? = null; private set
 
@@ -62,8 +62,8 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
         ZipFile(file).use { zip ->
             val profiles = ArrayList<String>()
             val used = HashSet<String>()
-            val allBsas = ArrayList<WjBsa>()
-            val allMerges = ArrayList<WjMerge>()
+            val allBsas = ArrayList<DjBsa>()
+            val allMerges = ArrayList<DjMerge>()
             var atTop = false
             parse(zip) { d -> d["To"]?.let { norm(it as String) }?.let { if (it.endsWith("/modorganizer.ini") && it.count { c -> c == '/' } == 1) base = it.substringBefore('/') + "/" else if (it == "modorganizer.ini") atTop = true } }
             if (atTop) base = ""
@@ -79,7 +79,7 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
                         }
                     }
                     "CreateBSA" -> allBsas += bsa(d, to)
-                    "MergedPatch" -> allMerges += WjMerge(to, hash(d["Hash"]), long(d["Size"]), d["PatchID"] as String,
+                    "MergedPatch" -> allMerges += DjMerge(to, hash(d["Hash"]), long(d["Size"]), d["PatchID"] as String,
                         (d["Sources"] as List<*>).map { (it as Map<*, *>)["RelativePath"] as String }.map { inBase(it) ?: it })
                 }
             }
@@ -112,14 +112,14 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
                     "FromArchive" -> {
                         val a = archives[archive]
                         if (stockLow != null && inside.isEmpty() && a != null && a.isGameFile && low == "$stockLow/${a.gamePath.lowercase()}") ownFiles += a
-                        else files += WjFile(WjKind.PLAIN, to, h, size, archive, inside, sourceHash = h)
+                        else files += DjFile(DjKind.PLAIN, to, h, size, archive, inside, sourceHash = h)
                     }
-                    "PatchedFromArchive" -> files += WjFile(WjKind.PATCHED, to, h, size, archive, inside, d["PatchID"] as String, hash(d["FromHash"]))
+                    "PatchedFromArchive" -> files += DjFile(DjKind.PATCHED, to, h, size, archive, inside, d["PatchID"] as String, hash(d["FromHash"]))
                     "TransformedTexture" -> (d["ImageState"] as Map<*, *>).let { i ->
-                        files += WjFile(WjKind.TEXTURE, to, h, size, archive, inside, width = long(i["Width"]).toInt(), height = long(i["Height"]).toInt(), mips = long(i["MipLevels"]).toInt())
+                        files += DjFile(DjKind.TEXTURE, to, h, size, archive, inside, width = long(i["Width"]).toInt(), height = long(i["Height"]).toInt(), mips = long(i["MipLevels"]).toInt())
                     }
-                    "InlineFile" -> files += WjFile(WjKind.INLINE, to, h, size, data = d["SourceDataID"] as String)
-                    "RemappedInlineFile" -> files += WjFile(WjKind.REMAPPED, to, h, size, data = d["SourceDataID"] as String)
+                    "InlineFile" -> files += DjFile(DjKind.INLINE, to, h, size, data = d["SourceDataID"] as String)
+                    "RemappedInlineFile" -> files += DjFile(DjKind.REMAPPED, to, h, size, data = d["SourceDataID"] as String)
                     "CreateBSA", "MergedPatch", "ArchiveMeta", "PropertyFile" -> {}
                     else -> throw IOException("This list uses something this app doesn't know: ${type(d)}")
                 }
@@ -158,10 +158,10 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
         }
     }
 
-    private fun bsa(d: Map<*, *>, to: String): WjBsa {
+    private fun bsa(d: Map<*, *>, to: String): DjBsa {
         val s = d["State"] as Map<*, *>
-        if ("BSAState" !in type(s)) return WjBsa(to, 0, d["TempID"] as String, 0, 0, 0, emptyList())   // another game's kind
-        return WjBsa(to, long(d["Size"]), d["TempID"] as String, long(s["Version"]).toInt(), long(s["ArchiveFlags"]).toInt(), long(s["FileFlags"]).toInt(),
+        if ("BSAState" !in type(s)) return DjBsa(to, 0, d["TempID"] as String, 0, 0, 0, emptyList())   // another game's kind
+        return DjBsa(to, long(d["Size"]), d["TempID"] as String, long(s["Version"]).toInt(), long(s["ArchiveFlags"]).toInt(), long(s["FileFlags"]).toInt(),
             (d["FileStates"] as List<*>).map { it as Map<*, *> }.map { (it["Path"] as String) to (it["FlipCompression"] == "true") }, hash(d["Hash"]))
     }
 
@@ -171,9 +171,9 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
         fun type(m: Map<*, *>) = (m["\$type"] as? String).orEmpty().substringBefore(',').trim()
         fun hash(v: Any?) = (v as? String)?.takeIf { it.isNotEmpty() }?.let(XxHash64::parse) ?: 0L
         fun long(v: Any?) = (v as? String)?.toLongOrNull() ?: 0L
-        @Suppress("UNCHECKED_CAST") fun archive(a: Map<*, *>): WjArchive {
+        @Suppress("UNCHECKED_CAST") fun archive(a: Map<*, *>): DjArchive {
             val s = a["State"] as Map<String, Any?>
-            return WjArchive(hash(a["Hash"]), a["Name"] as? String ?: "", long(a["Size"]), WjSource(type(s).substringBefore('+').removeSuffix("Downloader"), s))
+            return DjArchive(hash(a["Hash"]), a["Name"] as? String ?: "", long(a["Size"]), DjSource(type(s).substringBefore('+').removeSuffix("Downloader"), s))
         }
         fun ZipFile.text(id: String) = getInputStream(getEntry(id) ?: throw IOException("The list's file is incomplete")).use { it.readBytes() }.toString(Charsets.UTF_8)
         fun stockName(ini: String, base: String = ""): String? = ini.lines().firstOrNull { it.trimStart().startsWith("gamePath", true) && it.substringBefore('=').trim().equals("gamePath", true) }
@@ -184,7 +184,7 @@ internal class WjList(val file: File, /** Also the mods that every profile has s
 }
 
 /** Where a list's files go. Keeps one spelling per folder: lists mix "Textures" and "textures", which the app's storage would keep apart. */
-internal class WjPaths(list: WjList) {
+internal class DjPaths(list: DjList) {
     private val folders = HashMap<String, String>()
     init {
         list.files.forEach { add(it.to) }; list.bsas.forEach { add(it.to) }; list.merges.forEach { add(it.to) }
@@ -192,29 +192,29 @@ internal class WjPaths(list: WjList) {
     }
     private fun add(to: String) {
         val parts = to.replace('\\', '/').trim('/').split('/')
-        if (parts[0].equals(WjList.TEMP, true)) return
+        if (parts[0].equals(DjList.TEMP, true)) return
         var low = ""; var real = ""
         for (p in parts.dropLast(1)) { low += p.lowercase() + "/"; real = folders.getOrPut(low) { real + p + "/" } }
     }
     fun dest(store: File, to: String): File {
-        val low = WjList.norm(to)
-        if (low.startsWith(WjList.TEMP + "/")) return File(store, low)
+        val low = DjList.norm(to)
+        if (low.startsWith(DjList.TEMP + "/")) return File(store, low)
         val p = to.replace('\\', '/').trim('/')
         return File(store, folders[low.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }].orEmpty() + p.substringAfterLast('/'))
     }
 }
 
 /** Unpacks the wanted entries of one archive, one at a time: [sink] gets the entry's name and a temporary file it may move. */
-internal fun interface WjExtractor { fun extract(archive: File, work: File, wanted: (String) -> Boolean, sink: (String, File) -> Unit) }
+internal fun interface DjExtractor { fun extract(archive: File, work: File, wanted: (String) -> Boolean, sink: (String, File) -> Unit) }
 
 /** Zip and BSA here; 7z, RAR and unusual zips go to [other] (libarchive on the device). */
-internal class WjUnpack(private val other: WjExtractor) : WjExtractor {
+internal class DjUnpack(private val other: DjExtractor) : DjExtractor {
     override fun extract(archive: File, work: File, wanted: (String) -> Boolean, sink: (String, File) -> Unit) {
         val tmp = File(work, "entry")
         if (BsaArchive.isBsa(archive)) {
             java.io.RandomAccessFile(archive, "r").use { f ->
                 val index = BsaArchive.read(f)
-                for (e in index.files) if (wanted(WjList.norm(e.path))) { tmp.writeBytes(BsaArchive.extract(f, index, e)); sink(WjList.norm(e.path), tmp) }
+                for (e in index.files) if (wanted(DjList.norm(e.path))) { tmp.writeBytes(BsaArchive.extract(f, index, e)); sink(DjList.norm(e.path), tmp) }
             }
             return
         }
@@ -224,7 +224,7 @@ internal class WjUnpack(private val other: WjExtractor) : WjExtractor {
             try {
                 ZipFile(archive).use { zip ->
                     for (e in zip.entries()) {
-                        val n = WjList.norm(e.name)
+                        val n = DjList.norm(e.name)
                         if (e.isDirectory || !wanted(n)) continue
                         zip.getInputStream(e).use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 18) } }
                         given += n
@@ -245,17 +245,17 @@ internal class WjUnpack(private val other: WjExtractor) : WjExtractor {
  * Installs a list from its downloaded archives into [store]. Can be stopped and run again: archives that are done are
  * written down, and checked against the files on disk before they're skipped.
  */
-internal class WjInstaller(
-    private val list: WjList, private val store: File, private val game: File, private val downloads: String,
-    private val unpack: WjExtractor, private val source: (WjArchive) -> File?,
-    private val stopped: () -> Boolean = { false }, private val paths: WjPaths = WjPaths(list), private val onProgress: (Long, Long, String) -> Unit = { _, _, _ -> },
+internal class DjInstaller(
+    private val list: DjList, private val store: File, private val game: File, private val downloads: String,
+    private val unpack: DjExtractor, private val source: (DjArchive) -> File?,
+    private val stopped: () -> Boolean = { false }, private val paths: DjPaths = DjPaths(list), private val onProgress: (Long, Long, String) -> Unit = { _, _, _ -> },
 ) {
-    private val journal = File(store, "wabbajack-progress.txt")
+    private val journal = File(store, "droidjack-progress.txt")
     private val finished = HashSet<String>()
     private val byArchive = list.files.filter { it.archive != 0L }.groupBy { it.archive }
-    private val bsaOf = HashMap<String, WjBsa>().also { m -> list.bsas.forEach { m[it.id.lowercase()] = it } }
+    private val bsaOf = HashMap<String, DjBsa>().also { m -> list.bsas.forEach { m[it.id.lowercase()] = it } }
     /** Archives each BSA still waits for. */
-    private val waiting = HashMap<WjBsa, HashSet<Long>>()
+    private val waiting = HashMap<DjBsa, HashSet<Long>>()
     private val order: List<Long>
 
     init {
@@ -265,13 +265,13 @@ internal class WjInstaller(
         order = (list.bsas.flatMap { waiting.getValue(it) } + byArchive.keys).distinct()
     }
 
-    private fun bsaFor(f: WjFile) = WjList.norm(f.to).let { if (it.startsWith(WjList.TEMP + "/")) bsaOf[it.split('/')[1]] else null }
+    private fun bsaFor(f: DjFile) = DjList.norm(f.to).let { if (it.startsWith(DjList.TEMP + "/")) bsaOf[it.split('/')[1]] else null }
 
     private fun dest(to: String) = paths.dest(store, to)
 
     /** Space used at the fullest moment, counting the loose files of archives still being built. */
     fun peakBytes(): Long {
-        val loose = HashMap<WjBsa, Long>()
+        val loose = HashMap<DjBsa, Long>()
         for (f in list.files) bsaFor(f)?.let { loose[it] = (loose[it] ?: 0L) + f.size }
         var now = list.files.filter { it.archive == 0L }.sumOf { it.size } + list.merges.sumOf { it.size }
         var peak = now
@@ -294,9 +294,9 @@ internal class WjInstaller(
     fun run(threads: Int = 3, onInstalled: () -> Unit = {}) {
         store.mkdirs()
         if (journal.isFile) finished += journal.readLines()
-        val work = File(store, "wabbajack-work").apply { deleteRecursively(); mkdirs() }
+        val work = File(store, "droidjack-work").apply { deleteRecursively(); mkdirs() }
         ZipFile(list.file).use { zip ->
-            for (f in list.files) if (f.kind == WjKind.INLINE || f.kind == WjKind.REMAPPED) { check(); inline(zip, f) }
+            for (f in list.files) if (f.kind == DjKind.INLINE || f.kind == DjKind.REMAPPED) { check(); inline(zip, f) }
             val pool = Executors.newFixedThreadPool(threads)
             try {
                 val jobs = order.map { a ->
@@ -326,7 +326,7 @@ internal class WjInstaller(
             for (m in list.merges) { check(); merge(zip, m, work) }
         }
         work.deleteRecursively()
-        File(store, WjList.TEMP).deleteRecursively()
+        File(store, DjList.TEMP).deleteRecursively()
         File(store, "mods").mkdirs()
         list.stock?.let { LinkedList.writeOwnFiles(store, list.ownFiles.map { f -> f.gamePath }) }
         list.stock?.let { dest("$it/Data/x").parentFile?.mkdirs() }   // what marks it as the list's game folder
@@ -339,16 +339,16 @@ internal class WjInstaller(
     private fun note(line: String) = synchronized(finished) { finished += line; java.io.FileOutputStream(journal, true).use { it.write("$line\n".toByteArray()); it.fd.sync() } }
     private fun noted(line: String) = synchronized(finished) { line in finished }
 
-    private fun isDone(a: Long, items: List<WjFile>) = noted("A" + XxHash64.text(a)) && items.all { f ->
-        bsaFor(f)?.let { bsaDone(it) } == true || dest(f.to).let { if (f.kind == WjKind.TEXTURE) it.length() > 0 else it.isFile && it.length() == f.size }
+    private fun isDone(a: Long, items: List<DjFile>) = noted("A" + XxHash64.text(a)) && items.all { f ->
+        bsaFor(f)?.let { bsaDone(it) } == true || dest(f.to).let { if (f.kind == DjKind.TEXTURE) it.length() > 0 else it.isFile && it.length() == f.size }
     }
-    private fun bsaDone(b: WjBsa) = noted("B" + b.to) && dest(b.to).isFile
+    private fun bsaDone(b: DjBsa) = noted("B" + b.to) && dest(b.to).isFile
 
-    private fun inline(zip: ZipFile, f: WjFile) {
+    private fun inline(zip: ZipFile, f: DjFile) {
         if (bsaFor(f)?.let(::bsaDone) == true) return
         val bytes = open(zip, f.data).use { it.readBytes() }
-        val out = if (f.kind == WjKind.INLINE) {
-            val name = WjList.norm(f.to).substringAfterLast('/')
+        val out = if (f.kind == DjKind.INLINE) {
+            val name = DjList.norm(f.to).substringAfterLast('/')
             if (XxHash64.of(bytes) != f.hash && name != "modlist.txt" && name != "skyrimprefs.ini") throw IOException("${f.to} in the list's file is damaged")
             bytes
         } else {
@@ -369,7 +369,7 @@ internal class WjInstaller(
 
     private fun open(zip: ZipFile, id: String): InputStream = zip.getInputStream(zip.getEntry(id) ?: throw IOException("The list's file is incomplete"))
 
-    private fun installArchive(zip: ZipFile, a: WjArchive, items: List<WjFile>, work: File) {
+    private fun installArchive(zip: ZipFile, a: DjArchive, items: List<DjFile>, work: File) {
         val file = source(a) ?: throw IOException("${a.name} isn't downloaded")
         try {
             val (whole, inside) = items.partition { it.path.isEmpty() }
@@ -378,9 +378,9 @@ internal class WjInstaller(
         } catch (e: Stopped) { throw e } catch (e: Exception) { throw IOException("${a.name}: ${e.message}", e) }
     }
 
-    private fun unpackInto(zip: ZipFile, archive: File, items: List<WjFile>, depth: Int, work: File) {
-        val wanted = items.groupByTo(HashMap()) { WjList.norm(it.path[depth]) }
-        fun give(tmp: File, for_: List<WjFile>) {
+    private fun unpackInto(zip: ZipFile, archive: File, items: List<DjFile>, depth: Int, work: File) {
+        val wanted = items.groupByTo(HashMap()) { DjList.norm(it.path[depth]) }
+        fun give(tmp: File, for_: List<DjFile>) {
             check()
             val (here, deeper) = for_.partition { it.path.size == depth + 1 }
             place(zip, tmp, here, mayMove = deeper.isEmpty())
@@ -404,19 +404,19 @@ internal class WjInstaller(
         if (wanted.isNotEmpty()) throw IOException("has no ${wanted.keys.first()}")
     }
 
-    private fun place(zip: ZipFile, from: File, items: List<WjFile>, mayMove: Boolean) {
+    private fun place(zip: ZipFile, from: File, items: List<DjFile>, mayMove: Boolean) {
         if (items.isEmpty()) return
         val plainHash by lazy(LazyThreadSafetyMode.NONE) { XxHash64.of(from) }
         // Moved last: the others still need to read it.
-        val sorted = items.sortedBy { it.kind == WjKind.PLAIN }
+        val sorted = items.sortedBy { it.kind == DjKind.PLAIN }
         for ((i, f) in sorted.withIndex()) {
             val to = dest(f.to).apply { parentFile?.mkdirs() }
             when (f.kind) {
-                WjKind.PATCHED -> {
+                DjKind.PATCHED -> {
                     OctoDelta.apply(from, open(zip, f.data), to)
                     if (XxHash64.of(to) != f.hash) throw IOException("${f.to} didn't come out right")
                 }
-                WjKind.TEXTURE -> Dds.fit(from, to, f.width, f.height, f.mips)
+                DjKind.TEXTURE -> Dds.fit(from, to, f.width, f.height, f.mips)
                 else -> {
                     if (plainHash != f.hash) throw IOException("${f.to} isn't the file the list expects")
                     to.delete()
@@ -426,20 +426,20 @@ internal class WjInstaller(
         }
     }
 
-    @Synchronized private fun buildBsa(b: WjBsa) {
+    @Synchronized private fun buildBsa(b: DjBsa) {
         if (bsaDone(b)) return
         check()
         if (b.version == 0) throw IOException("${b.to}: a kind of archive Skyrim SE doesn't use")
         onProgress(done.get(), total, b.to.replace('\\', '/').substringAfterLast('/'))
-        val base = File(store, "${WjList.TEMP}/${b.id.lowercase()}")
-        val inputs = b.files.map { (p, flip) -> BsaArchive.Input(p, flip, File(base, WjList.norm(p)).also { if (!it.isFile) throw IOException("${b.to} is missing $p") }) }
+        val base = File(store, "${DjList.TEMP}/${b.id.lowercase()}")
+        val inputs = b.files.map { (p, flip) -> BsaArchive.Input(p, flip, File(base, DjList.norm(p)).also { if (!it.isFile) throw IOException("${b.to} is missing $p") }) }
         val to = dest(b.to).apply { parentFile?.mkdirs() }
         try { BsaArchive.write(to, b.version, b.flags, b.fileFlags, inputs) } catch (e: BsaArchive.TooBig) { BsaArchive.write(to, b.version, b.flags, b.fileFlags, inputs, depth = 1024) }
         note("B" + b.to)
         base.deleteRecursively()
     }
 
-    private fun merge(zip: ZipFile, m: WjMerge, work: File) {
+    private fun merge(zip: ZipFile, m: DjMerge, work: File) {
         val joined = File(work, "merge")
         joined.outputStream().use { o -> m.sources.forEach { s -> dest(s).inputStream().use { it.copyTo(o) } } }
         val to = dest(m.to).apply { parentFile?.mkdirs() }
@@ -450,7 +450,7 @@ internal class WjInstaller(
 }
 
 /** Remembers the hash of files already checked, by path, size and date: hashing 100 GB again on every start takes an hour. */
-internal class WjHashes(private val file: File) {
+internal class DjHashes(private val file: File) {
     private val known = Properties().also { p -> if (file.isFile) runCatching { file.reader().use(p::load) } }
     private fun key(f: File) = "${f.path}|${f.length()}|${f.lastModified()}"
     @Synchronized private fun get(f: File) = known.getProperty(key(f))
@@ -459,6 +459,6 @@ internal class WjHashes(private val file: File) {
     fun of(f: File): Long = get(f)?.let(XxHash64::parse) ?: XxHash64.of(f).also { put(f, it) }
     @Synchronized private fun putMd5(f: File, v: String) { known.setProperty(key(f) + "|md5", v); file.parentFile?.mkdirs(); file.appendText(line(key(f) + "|md5", v)) }
     private fun md5(f: File): String = synchronized(this) { known.getProperty(key(f) + "|md5") } ?: NxInstaller.md5(f).also { putMd5(f, it) }
-    fun matches(f: File, a: WjArchive) = f.isFile && (f.length() == a.size || a.md5 != null && a.size <= 0 && f.length() > 0) &&
+    fun matches(f: File, a: DjArchive) = f.isFile && (f.length() == a.size || a.md5 != null && a.size <= 0 && f.length() > 0) &&
         when { a.md5 == null -> of(f) == a.hash; a.md5.isEmpty() -> true; else -> md5(f) == a.md5 }
 }

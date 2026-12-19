@@ -262,8 +262,8 @@ private fun ModOptions(
         SectionHeader("ADD MODS")
         EntryRow("INSTALL FROM FILE", ".ZIP  .7Z  .RAR", onInstallFile)
         EntryRow("IMPORT FROM PC", "EXPERIMENTAL · MOD ORGANIZER FOLDER", onImportFolder)
-        SectionHeader("WABBAJACK LISTS (EXPERIMENTAL)")
-        WabbajackLists(linked, choice, onChoice, onPickList, onStoredList)
+        SectionHeader("DROIDJACK (EXPERIMENTAL)")
+        DroidJackLists(linked, choice, onChoice, onPickList, onStoredList)
         SectionHeader("NEXUS MODS")
         val adult = LauncherSettings.adultMods
         SelectorRow("SHOW ADULT-TAGGED MODS", adult.options, values[adult.key] ?: adult.default, { it.uppercase() }) { LauncherSettings.set(adult, it) }
@@ -274,18 +274,18 @@ private fun ModOptions(
 private data class ListChoice(val source: File, val profiles: List<String>, val stored: Boolean, val move: Boolean? = null)
 
 @Composable
-private fun WabbajackLists(linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
+private fun DroidJackLists(linked: LinkedList.Setup?, choice: ListChoice?, onChoice: (ListChoice?) -> Unit, onPickList: () -> Unit, onStoredList: (File) -> Unit) {
     val context = LocalContext.current
     val busy by ModManager.busy.collectAsState()
     val idle = busy == null
-    val job by Wabbajack.state.collectAsState()
+    val job by DroidJack.state.collectAsState()
     val stored = remember(linked, idle, job?.phase) { LinkedList.stored(context.filesDir) }
     var deleting by remember { mutableStateOf<File?>(null) }
     var opened by remember { mutableStateOf<File?>(null) }
-    val updates by Wabbajack.updates.collectAsState()
+    val updates by DroidJack.updates.collectAsState()
     val gone = deleting
     val one = opened?.takeIf { it in stored }
-    if (gone == null && (one == null || job != null) && choice == null && WabbajackGet(onStoredList)) return
+    if (gone == null && (one == null || job != null) && choice == null && DroidJackGet(onStoredList)) return
     when {
         gone != null -> {
             EntryRow("DELETE ${gone.name.uppercase()}", "CAN'T BE UNDONE") { deleting = null; ModManager.deleteList(gone) }
@@ -307,10 +307,10 @@ private fun WabbajackLists(linked: LinkedList.Setup?, choice: ListChoice?, onCho
             }
             EntryRow("CANCEL") { onChoice(null) }
         }
-        one != null -> WabbajackList(one, linked?.takeIf { it.source == one }?.profile, onPlay = { onStoredList(one) }, onDelete = { deleting = one }, onBack = { opened = null })
+        one != null -> DroidJackList(one, linked?.takeIf { it.source == one }?.profile, onPlay = { onStoredList(one) }, onDelete = { deleting = one }, onBack = { opened = null })
         else -> {
             stored.forEach { s ->
-                EntryRow(s.name.uppercase(), if (s.name in updates) "UPDATE" else if (s == linked?.source) "IN USE" else Wabbajack.about(s)?.version) { opened = s }
+                EntryRow(s.name.uppercase(), if (s.name in updates) "UPDATE" else if (s == linked?.source) "IN USE" else DroidJack.about(s)?.version) { opened = s }
             }
             if (linked != null) EntryRow("SWITCH LIST OFF", "BACK TO MY OWN MODS") { ModManager.unlinkList() }
             EntryRow("ADD FROM A FOLDER", "INSTALLED ON A PC", onPickList)

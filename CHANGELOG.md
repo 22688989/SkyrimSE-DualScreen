@@ -1,8 +1,8 @@
 # Changelog
 
-## Fork: Wabbajack lists
+## Fork: DroidJack
 
-- **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > OPTIONS > GET A LIST). Downloads can go to an SD card.
+- **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > OPTIONS > GET A WABBAJACK LIST). Downloads can go to an SD card.
 - Lists can be searched and filtered, installed from a `.wabbajack` file or link, updated, checked and repaired.
 - **Nexus collections can be downloaded, installed, updated and played** (GET A NEXUS COLLECTION), with the author's installer choices, patches, conflict rules and load order.
 - Mods in a list or collection can be switched on or off.

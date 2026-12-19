@@ -69,19 +69,19 @@ After you've signed in to Steam once, you can also play offline. The app checks 
 - **Something wrong?** **Report a Problem** (launcher or ⚙) saves a log bundle to `Download/` and opens a pre-filled GitHub issue to attach it to. Passwords and sign-ins are stripped from the logs.
 - **Mods:** Skyrim's own menu only lists Creations. Your mods are in the launcher's Mod Manager, and in ⚙ › "Mods loaded by the game".
 
-## Wabbajack lists (this fork, experimental)
+## DroidJack: Wabbajack lists and Nexus collections (this fork, experimental)
 
-This fork can download, install and play Wabbajack lists on the device. It isn't Wabbajack or Jackify (both are PC programs) but reads the same `.wabbajack` files. Mod Organizer isn't run.
+DroidJack is this fork's way to download, install and play Wabbajack lists and Nexus collections on the device. It isn't Wabbajack or Jackify (both are PC programs) but reads the same `.wabbajack` files. It has nothing to do with the Android spyware that was also called DroidJack. Mod Organizer isn't run.
 
 1. Sign in to Nexus Mods (GET MODS). Nexus Premium downloads by itself. Without it, Nexus asks for a press of SLOW DOWNLOAD for every file.
-2. Mod Manager > OPTIONS > GET A LIST. The list must be made for Skyrim 1.7.104; the app checks. Your Skyrim folder must be unmodded and have the content the list needs, often the Anniversary Edition.
+2. Mod Manager > OPTIONS > GET A WABBAJACK LIST. The list must be made for Skyrim 1.7.104; the app checks. Your Skyrim folder must be unmodded and have the content the list needs, often the Anniversary Edition.
 3. Choose where the downloads go: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else.
 4. Wait. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
 5. PLAY THIS LIST, choose a profile, then Play, and start a new game.
 
-Once the list works, its folder in `Wabbajack downloads` can be deleted. Keeping it makes updates and repairs much quicker.
+Once the list works, its folder in `DroidJack downloads` can be deleted. Keeping it makes updates and repairs much quicker.
 
-**Finding a list:** GET A LIST can search by name, author, tag or a mod it contains, show only featured lists or those that fit, and shows each list's guide, website, contents and files that can't be downloaded at the moment. FROM A FILE installs a `.wabbajack` file. `wabbajack://` links open in the app.
+**Finding a list:** GET A WABBAJACK LIST can search by name, author, tag or a mod it contains, show only featured lists or those that fit, and shows each list's guide, website, contents and files that can't be downloaded at the moment. FROM A FILE installs a `.wabbajack` file. `wabbajack://` links open in the app.
 
 **An installed list:** open it under OPTIONS to change profile, put its load order back, look for an update, check and repair its files, read crash logs, or delete it. An update downloads and installs only what changed, and keeps saves, changed settings and what mods wrote. The old version stays playable until the new one is fully downloaded.
 

@@ -10,40 +10,40 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /** The gallery's filters, links and versions, and the fixes taken from Jackify. */
-class WjGalleryTest {
+class DjGalleryTest {
     @get:Rule val tmp = TemporaryFolder()
     private fun e(t: String, size: Long, vararg tags: String, adult: Boolean = false, featured: Boolean = false, updated: String = "") =
-        WjEntry("R/$t", t, "Author$t", "1", "about $t", adult, "", "", 0, size, size, tags.toList(), featured, updated)
+        DjEntry("R/$t", t, "Author$t", "1", "about $t", adult, "", "", 0, size, size, tags.toList(), featured, updated)
     private val all = listOf(e("Big", 100, "Survival", updated = "2026-01-01"), e("small", 1, "survival", "Vanilla+", featured = true, updated = "2025-01-01"), e("Adult", 5, adult = true))
 
     @Test fun filters() {
-        fun titles(l: List<WjEntry>) = l.map { it.title }
-        assertEquals(listOf("small", "Big"), titles(WjGallery.choose(all)))
-        assertEquals(listOf("small", "Adult", "Big"), titles(WjGallery.choose(all, adult = true)))
-        assertEquals(listOf("Big", "small"), titles(WjGallery.choose(all, sort = WjGallery.Sort.NEWEST)))
-        assertEquals(listOf("Big", "small"), titles(WjGallery.choose(all, sort = WjGallery.Sort.NAME)))
-        assertEquals(listOf("small"), titles(WjGallery.choose(all, featured = true)))
-        assertEquals(listOf("small"), titles(WjGallery.choose(all, fits = 50)))
-        assertEquals(listOf("Big"), titles(WjGallery.choose(all, search = "ABOUT big")))
-        assertEquals(listOf("Big"), titles(WjGallery.choose(all, withMod = setOf("big"))))
-        assertEquals(listOf("Survival"), WjGallery.tags(all))
+        fun titles(l: List<DjEntry>) = l.map { it.title }
+        assertEquals(listOf("small", "Big"), titles(DjGallery.choose(all)))
+        assertEquals(listOf("small", "Adult", "Big"), titles(DjGallery.choose(all, adult = true)))
+        assertEquals(listOf("Big", "small"), titles(DjGallery.choose(all, sort = DjGallery.Sort.NEWEST)))
+        assertEquals(listOf("Big", "small"), titles(DjGallery.choose(all, sort = DjGallery.Sort.NAME)))
+        assertEquals(listOf("small"), titles(DjGallery.choose(all, featured = true)))
+        assertEquals(listOf("small"), titles(DjGallery.choose(all, fits = 50)))
+        assertEquals(listOf("Big"), titles(DjGallery.choose(all, search = "ABOUT big")))
+        assertEquals(listOf("Big"), titles(DjGallery.choose(all, withMod = setOf("big"))))
+        assertEquals(listOf("Survival"), DjGallery.tags(all))
     }
     @Test fun versions() {
-        assertTrue(WjGallery.newer("1.10", "1.9.5")); assertTrue(WjGallery.newer("v2.0.0.1", "2.0")); assertFalse(WjGallery.newer("1.2", "1.2.0.0"))
-        assertFalse(WjGallery.newer("1.1.3", "1.2.0")); assertFalse(WjGallery.newer("beta", "1"))
+        assertTrue(DjGallery.newer("1.10", "1.9.5")); assertTrue(DjGallery.newer("v2.0.0.1", "2.0")); assertFalse(DjGallery.newer("1.2", "1.2.0.0"))
+        assertFalse(DjGallery.newer("1.1.3", "1.2.0")); assertFalse(DjGallery.newer("beta", "1"))
     }
     @Test fun links() {
-        assertEquals("Keizaal/keizaal" to null, WjGallery.link("wabbajack://Keizaal/keizaal/"))
-        assertEquals(null to "https://x.org/a b.wabbajack", WjGallery.link("wabbajack://https//x.org/a%20b.wabbajack"))
-        assertEquals(null to null, WjGallery.link("wabbajack://nexus-collection/abc"))
+        assertEquals("Keizaal/keizaal" to null, DjGallery.link("wabbajack://Keizaal/keizaal/"))
+        assertEquals(null to "https://x.org/a b.wabbajack", DjGallery.link("wabbajack://https//x.org/a%20b.wabbajack"))
+        assertEquals(null to null, DjGallery.link("wabbajack://nexus-collection/abc"))
     }
     @Test fun bans() {
-        val b = WjGallery.bans("# no\nbans:\n  - modholdmods.com\n  - \"*.Bad.org\" # why\n")
+        val b = DjGallery.bans("# no\nbans:\n  - modholdmods.com\n  - \"*.Bad.org\" # why\n")
         assertEquals(listOf("modholdmods.com", "bad.org"), b)
-        assertEquals("modholdmods.com", WjGallery.banned("https://cdn.modholdmods.com/a b", b)); assertNull(WjGallery.banned("https://notmodholdmods.com/", b))
+        assertEquals("modholdmods.com", DjGallery.banned("https://cdn.modholdmods.com/a b", b)); assertNull(DjGallery.banned("https://notmodholdmods.com/", b))
     }
     @Test fun pace() {
-        var t = 0L; val p = WjPace({ t += it }, { t }) { 1000 }
+        var t = 0L; val p = DjPace({ t += it }, { t }) { 1000 }
         repeat(10) { p.took(500) }
         assertTrue("$t", t in 4900..5100)
     }

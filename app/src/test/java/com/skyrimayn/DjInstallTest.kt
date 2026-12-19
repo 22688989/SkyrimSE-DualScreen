@@ -21,12 +21,12 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** Installing a Wabbajack list, with a small list made here. */
-open class WjInstallTest {
+open class DjInstallTest {
     @get:Rule val tmp = TemporaryFolder()
     protected lateinit var game: File
     protected lateinit var downloads: File
     protected lateinit var listFile: File
-    private val none = WjExtractor { f, _, _, _ -> throw IOException("no extractor for $f") }
+    private val none = DjExtractor { f, _, _, _ -> throw IOException("no extractor for $f") }
     private val texture = dds(64, 64, 7)
     private val old = ByteArray(5000) { (it * 7).toByte() }
     private val new = old.copyOfRange(0, 3000) + "new bytes".toByteArray() + old.copyOfRange(4000, 5000)
@@ -60,10 +60,10 @@ open class WjInstallTest {
         val a = zip(mapOf("Data\\Meshes\\a.nif" to "mesh".toByteArray(), "tex/t.dds" to texture, "old.bin" to old, "in.zip" to inner, "snd.wav" to ByteArray(9000) { 5 }))
         val b = zip(mapOf("readme.txt" to "unused".toByteArray(), "tool.exe" to "tool".toByteArray()))
         File(downloads, "A.zip").writeBytes(a); File(downloads, "B.zip").writeBytes(b)
-        fun state(t: String, x: String = "") = "{\"\$type\":\"$t, Wabbajack.Lib\"$x}"
+        fun state(t: String, x: String = "") = "{\"\$type\":\"$t, DroidJack.Lib\"$x}"
         fun archive(n: String, d: ByteArray, s: String) = "{\"Hash\":${q(h(d))},\"Meta\":\"\",\"Name\":${q(n)},\"Size\":${d.size},\"State\":$s}"
         fun gameFile(p: String) = File(game, p.replace('\\', '/')).readBytes().let { archive(p, it, state("GameFileSourceDownloader", ",\"Game\":\"SkyrimSpecialEdition\",\"GameFile\":${q(p)},\"GameVersion\":\"1.7.104.0\"")) }
-        fun dir(t: String, to: String, d: ByteArray, x: String) = "{\"\$type\":\"$t, Wabbajack.Lib\",$x,\"Hash\":${q(h(d))},\"Size\":${d.size},\"To\":${q(to)}}"
+        fun dir(t: String, to: String, d: ByteArray, x: String) = "{\"\$type\":\"$t, DroidJack.Lib\",$x,\"Hash\":${q(h(d))},\"Size\":${d.size},\"To\":${q(to)}}"
         fun from(to: String, d: ByteArray, arc: ByteArray, vararg p: String) = dir("FromArchive", to, d, "\"ArchiveHashPath\":[${(listOf(h(arc)) + p).joinToString(",") { q(it) }}]")
         val ini = "[General]\r\ngamePath=@ByteArray({--||MO2_PATH_MAGIC_DOUBLE_BACK||--}\\\\Stock Game)\r\nselected_profile=@ByteArray(Deck)\r\n"
         val modlist = "+Second\r\n-Off\r\n+First\r\n"
@@ -92,19 +92,19 @@ open class WjInstallTest {
             dir("InlineFile", "mods\\Off\\half2", old.copyOfRange(2000, 5000), "\"SourceDataID\":\"h2\""),
             dir("ArchiveMeta", "A.zip.meta", ByteArray(0), "\"SourceDataID\":\"m\""),
         )
-        val json = "{\"\$type\":\"ModList, Wabbajack.Lib\",\"Archives\":[" + listOf(archive("A.zip", a, state("NexusDownloader", ",\"ModID\":1,\"FileID\":2,\"GameName\":\"SkyrimSpecialEdition\"")),
+        val json = "{\"\$type\":\"ModList, DroidJack.Lib\",\"Archives\":[" + listOf(archive("A.zip", a, state("NexusDownloader", ",\"ModID\":1,\"FileID\":2,\"GameName\":\"SkyrimSpecialEdition\"")),
             archive("B.zip", b, state("HttpDownloader", ",\"Url\":\"http://x/\",\"Headers\":[]")), gameFile("Data\\Own.bsa"), gameFile("SkyrimSE.exe")).joinToString(",") +
             "],\"Directives\":[" + d.joinToString(",") + "],\"GameType\":\"SkyrimSpecialEdition\",\"Name\":\"Small L\\u00efst\",\"Version\":\"1.0\"}"
         listFile = File(downloads, "list.wabbajack").apply { writeBytes(zip(inline + mapOf("modlist" to json.toByteArray(), "h1" to old.copyOf(2000), "h2" to old.copyOfRange(2000, 5000)))) }
     }
 
-    internal fun installer(list: WjList, store: File, stopAfter: Int = Int.MAX_VALUE, paths: WjPaths = WjPaths(list)): WjInstaller {
+    internal fun installer(list: DjList, store: File, stopAfter: Int = Int.MAX_VALUE, paths: DjPaths = DjPaths(list)): DjInstaller {
         var n = 0
-        return WjInstaller(list, store, game, downloads.path, WjUnpack(none), { a -> if (a.isGameFile) File(game, a.gamePath) else File(downloads, a.name) }, { ++n > stopAfter }, paths)
+        return DjInstaller(list, store, game, downloads.path, DjUnpack(none), { a -> if (a.isGameFile) File(game, a.gamePath) else File(downloads, a.name) }, { ++n > stopAfter }, paths)
     }
 
     @Test fun readsOnlyWhatTheGameNeeds() {
-        val l = WjList(listFile)
+        val l = DjList(listFile)
         assertEquals("Small L\u00efst", l.name); assertEquals("Stock Game", l.stock)
         assertEquals(listOf("A.zip"), l.archives.values.map { it.name })
         assertEquals(listOf("Data/Own.bsa"), l.ownFiles.map { it.gamePath })
@@ -124,14 +124,14 @@ open class WjInstallTest {
             assertEquals(setOf("Sound\\s.wav" to true, "meshes\\a.nif" to false), i.files.map { it.path to it.compressed }.toSet())
             assertArrayEquals(ByteArray(9000) { 5 }, BsaArchive.extract(f, i, i.files.first { it.compressed }))
         }
-        assertFalse(File(store, "TEMP_BSA_FILES").exists()); assertFalse(File(store, "temp_bsa_files").exists()); assertFalse(File(store, "wabbajack-work").exists())
+        assertFalse(File(store, "TEMP_BSA_FILES").exists()); assertFalse(File(store, "temp_bsa_files").exists()); assertFalse(File(store, "droidjack-work").exists())
     }
 
     @Test fun installsAndPlays() {
         val files = tmp.newFolder("files")
         val store = LinkedList.begin(files, "Small", "1")
         assertTrue(LinkedList.stored(files).isEmpty())
-        installer(WjList(listFile), store).run()
+        installer(DjList(listFile), store).run()
         LinkedList.finish(files, "Small")
         checkInstalled(store)
         assertEquals(listOf(store), LinkedList.stored(files))
@@ -145,25 +145,25 @@ open class WjInstallTest {
     @Test fun thePlayersOtherDataFilesStayOut() {
         File(game, "Data/ccextra.esl").writeText("extra"); File(game, "Data/Video").mkdirs(); File(game, "Data/Video/v.bik").writeText("v")
         val files = tmp.newFolder("files"); val store = LinkedList.begin(files, "Small", "1")
-        installer(WjList(listFile), store).run(); LinkedList.finish(files, "Small")
+        installer(DjList(listFile), store).run(); LinkedList.finish(files, "Small")
         val r = LinkedList.build(files, LinkedList.Setup(store, "Deck"), game)
         assertTrue(File(r, "Data/Own.bsa").isFile); assertTrue(File(r, "SkyrimSE.exe").isFile); assertTrue(File(r, "SkyrimAYN").isDirectory)
         assertFalse(File(r, "Data/ccextra.esl").exists()); assertFalse(File(r, "Data/Video").exists()); assertFalse(File(r, "Data/Skyrim.esm").exists())
     }
 
     @Test fun carriesOnAfterAStopAtAnyPoint() {
-        val l = WjList(listFile)
+        val l = DjList(listFile)
         for (stop in 0..14) {
             val store = tmp.newFolder("s$stop")
-            try { installer(l, store, stop).run(1) } catch (e: WjInstaller.Stopped) { }
+            try { installer(l, store, stop).run(1) } catch (e: DjInstaller.Stopped) { }
             installer(l, store).run()
             checkInstalled(store)
         }
     }
 
     @Test fun redoesAnArchiveWhoseFilesAreGone() {
-        val l = WjList(listFile); val store = tmp.newFolder("s")
-        try { installer(l, store, 12).run(1) } catch (e: WjInstaller.Stopped) { }
+        val l = DjList(listFile); val store = tmp.newFolder("s")
+        try { installer(l, store, 12).run(1) } catch (e: DjInstaller.Stopped) { }
         File(store, "mods/First/List.esp").delete()
         installer(l, store).run()
         checkInstalled(store)
@@ -171,7 +171,7 @@ open class WjInstallTest {
 
     @Test fun aDamagedDownloadIsNamed() {
         File(downloads, "A.zip").writeBytes(zip(mapOf("Data/Meshes/a.nif" to "evil".toByteArray())))
-        try { installer(WjList(listFile), tmp.newFolder("s")).run(); fail() } catch (e: IOException) { assertTrue(e.message!!, e.message!!.startsWith("A.zip: ")) }
+        try { installer(DjList(listFile), tmp.newFolder("s")).run(); fail() } catch (e: IOException) { assertTrue(e.message!!, e.message!!.startsWith("A.zip: ")) }
     }
 
     @Test fun lz4SurvivesEverySize() {
@@ -187,10 +187,10 @@ open class WjInstallTest {
 
     @Test fun hashCacheRemembersAndNotices() {
         val cache = File(tmp.root, "h.properties"); val f = File(downloads, "A.zip"); val want = XxHash64.of(f)
-        assertEquals(want, WjHashes(cache).of(f))
-        WjHashes(cache).put(f, 42)
-        assertEquals(42, WjHashes(cache).of(f))   // from the cache
+        assertEquals(want, DjHashes(cache).of(f))
+        DjHashes(cache).put(f, 42)
+        assertEquals(42, DjHashes(cache).of(f))   // from the cache
         f.appendText("x")
-        assertEquals(XxHash64.of(f), WjHashes(cache).of(f))
+        assertEquals(XxHash64.of(f), DjHashes(cache).of(f))
     }
 }

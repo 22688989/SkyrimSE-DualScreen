@@ -32,11 +32,11 @@ internal class NxMod(val index: Int, private val m: Map<*, *>) {
     val domain = text(m, "domainName").ifBlank { "skyrimspecialedition" }
     /** nexus, direct, browse, manual or bundle. */
     val from = text(source, "type")
-    var modId = WjList.long(source["modId"] ?: "0"); private set
-    var fileId = WjList.long(source["fileId"] ?: "0"); private set
+    var modId = DjList.long(source["modId"] ?: "0"); private set
+    var fileId = DjList.long(source["fileId"] ?: "0"); private set
     /** Empty when only the size is known. */
     var md5 = text(source, "md5").lowercase(); private set
-    var size = WjList.long(source["fileSize"] ?: "0"); private set
+    var size = DjList.long(source["fileSize"] ?: "0"); private set
     val url = text(source, "url")
     val logical = text(source, "logicalFilename")
     val expression = text(source, "fileExpression")
@@ -50,7 +50,7 @@ internal class NxMod(val index: Int, private val m: Map<*, *>) {
         (g as Map<*, *>).let { group -> (group["choices"] as? List<*>).orEmpty().map { c -> Triple(text(step, "name"), text(group, "name"), text(c as Map<*, *>, "name")) } } } } }
     /** File to patch and the CRC-32 it must have first. */
     val patches = (m["patches"] as? Map<*, *>).orEmpty().entries.associate { (k, v) -> k as String to v.toString() }
-    val phase = WjList.long(m["phase"] ?: "0").toInt()
+    val phase = DjList.long(m["phase"] ?: "0").toInt()
     /** Files another mod should supply instead. */
     val givesWay = (m["fileOverrides"] as? List<*>).orEmpty().mapNotNull { it as? String }
     /** Vortex's mod type: "dinput" and "enb" go next to SkyrimSE.exe. */
@@ -66,10 +66,10 @@ internal class NxMod(val index: Int, private val m: Map<*, *>) {
     val spec: String get() = java.lang.Long.toHexString(XxHash64.of(listOf(FORMAT, domain, modId, fileId, md5, size, url, expression, type, files, picked, patches.toSortedMap()).toString().toByteArray()))
 
     /** For the downloader, which knows files by a number: this one is made up from what the file is. */
-    fun archive() = WjArchive(XxHash64.of((if (from == "nexus") "$domain/$modId/$fileId" else "$md5/$url/$name").toByteArray()), fileName(), size, when {
-        from == "nexus" -> WjSource("Nexus", mapOf("GameName" to domain, "ModID" to "$modId", "FileID" to "$fileId"))
-        from == "direct" && url.startsWith("http") -> WjSource("Http", mapOf("Url" to url))
-        else -> WjSource("Manual", mapOf("Url" to url))
+    fun archive() = DjArchive(XxHash64.of((if (from == "nexus") "$domain/$modId/$fileId" else "$md5/$url/$name").toByteArray()), fileName(), size, when {
+        from == "nexus" -> DjSource("Nexus", mapOf("GameName" to domain, "ModID" to "$modId", "FileID" to "$fileId"))
+        from == "direct" && url.startsWith("http") -> DjSource("Http", mapOf("Url" to url))
+        else -> DjSource("Manual", mapOf("Url" to url))
     }, md5)
     private fun fileName() = logical.ifBlank { expression }.ifBlank { name }
 
@@ -208,7 +208,7 @@ internal object BsDiff {
  */
 internal class NxInstaller(
     private val c: NxCollection, private val selected: List<NxMod>, private val store: File, private val game: File, private val parts: File,
-    private val unpack: WjExtractor, private val plain: (File, Boolean) -> Map<String, File>, private val archive: (NxMod) -> File?,
+    private val unpack: DjExtractor, private val plain: (File, Boolean) -> Map<String, File>, private val archive: (NxMod) -> File?,
     private val stopped: () -> Boolean = { false }, private val onProgress: (Int, Int, String) -> Unit = { _, _, _ -> },
 ) {
     private val folders = c.folders()
@@ -231,23 +231,23 @@ internal class NxInstaller(
     /** A file that gives way to another mod's keeps its place under this name, which LinkedList passes over. */
     private fun real(f: File) = if (f.isFile) f else File(f.path + HIDDEN)
 
-    private fun done(m: NxMod, record: WjRecord): Boolean {
+    private fun done(m: NxMod, record: DjRecord): Boolean {
         val (spec, lines) = read(list(m)) ?: return false
         return spec == m.spec && lines.all { l ->
             val f = real(File(folder(m), l.path))
-            f.isFile && (WjRecord.isSettings(l.path) || f.length() == l.size && f.lastModified() == l.date) && (record.rows.isEmpty() || WjRecord.key(f.relativeTo(store).invariantSeparatorsPath) in record.rows)
+            f.isFile && (DjRecord.isSettings(l.path) || f.length() == l.size && f.lastModified() == l.date) && (record.rows.isEmpty() || DjRecord.key(f.relativeTo(store).invariantSeparatorsPath) in record.rows)
         }
     }
 
     /** What still has to be installed. */
-    fun todo(): List<NxMod> = WjRecord.of(store).let { r -> selected.filter { !done(it, r) } }
+    fun todo(): List<NxMod> = DjRecord.of(store).let { r -> selected.filter { !done(it, r) } }
 
     fun run() {
         val todo = todo()
         lists.mkdirs(); mods.mkdirs()
         // From here on the mods' own notes say what's done: the record is made again at the end.
         todo.forEach { list(it).delete() }
-        File(store, WjRecord.NAME).delete()
+        File(store, DjRecord.NAME).delete()
         val wanted = selected.map { folders.getValue(it).lowercase() }.toSet()
         mods.listFiles().orEmpty().filter { it.name.lowercase() !in wanted }.forEach { it.deleteRecursively(); File(lists, it.name + ".txt").delete(); File(lists, it.name + OLD).delete() }
 
@@ -258,9 +258,9 @@ internal class NxInstaller(
         // Phases matter: an installer can ask what earlier mods brought.
         val work = File(store, ".work").apply { deleteRecursively(); mkdirs() }
         for ((i, m) in todo.sortedWith(compareBy({ it.phase }, { it.index })).withIndex()) {
-            if (stopped()) throw WjInstaller.Stopped()
+            if (stopped()) throw DjInstaller.Stopped()
             onProgress(i, todo.size, m.name)
-            try { one(m, work) } catch (e: WjInstaller.Stopped) { throw e } catch (e: Exception) {
+            try { one(m, work) } catch (e: DjInstaller.Stopped) { throw e } catch (e: Exception) {
                 if ("ENOSPC" in e.message.orEmpty() || "No space left" in e.message.orEmpty()) throw IOException("Internal storage is full. Make room, then carry on.", e)
                 // Like Vortex: one bad mod doesn't stop the rest. CHECK ITS FILES and REPAIR try it again.
                 failed += m
@@ -278,10 +278,10 @@ internal class NxInstaller(
     private fun one(m: NxMod, work: File) {
         val from = File(work, "from").apply { mkdirs() }
         val source = if (m.from == "bundle") bundled(m) else archive(m) ?: throw IOException("its download is missing")
-        if (source.isDirectory) source.walkTopDown().filter { it.isFile }.forEach { put(it, File(from, WjList.norm(it.relativeTo(source).path)), copy = true) }
+        if (source.isDirectory) source.walkTopDown().filter { it.isFile }.forEach { put(it, File(from, DjList.norm(it.relativeTo(source).path)), copy = true) }
         else if (source.extension.lowercase() in LOOSE) put(source, File(from, source.name), copy = true)
         else unpack.extract(source, work, { true }) { n, f ->
-            if (stopped()) throw WjInstaller.Stopped()
+            if (stopped()) throw DjInstaller.Stopped()
             if (n.split('/').any { it == ".." || it.isEmpty() || it == "." }) throw IOException("unsafe path in the archive: $n")
             put(f, File(from, n), copy = false)
         }
@@ -517,10 +517,10 @@ internal class NxInstaller(
     }
 
     private fun record() {
-        val r = WjRecord.of(store); r.rows.clear()
+        val r = DjRecord.of(store); r.rows.clear()
         for (m in selected) for (l in read(list(m))?.second.orEmpty()) {
             val name = if (File(folder(m), l.path).isFile) l.path else l.path + HIDDEN
-            r.rows[WjRecord.key("mods/${folders[m]}/$name")] = WjRecord.Row(l.hash, l.hash, l.size, l.date)
+            r.rows[DjRecord.key("mods/${folders[m]}/$name")] = DjRecord.Row(l.hash, l.hash, l.size, l.date)
         }
         r.save()
     }

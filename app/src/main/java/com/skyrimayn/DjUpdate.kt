@@ -10,7 +10,7 @@ import java.io.IOException
  * Lets an update fetch and install only what changed, and lets a list be checked. Paths are kept as hashes: lists can
  * have half a million files.
  */
-internal class WjRecord(private val file: File) {
+internal class DjRecord(private val file: File) {
     class Row(val asked: Long, val onDisk: Long, val size: Long, val date: Long)
     val rows = HashMap<Long, Row>()
 
@@ -41,9 +41,9 @@ internal class WjRecord(private val file: File) {
 
     companion object {
         private const val FORMAT = 1
-        const val NAME = "wabbajack-files.bin"
-        fun of(store: File) = WjRecord(File(store, NAME))
-        fun key(path: String) = XxHash64.of(WjList.norm(path).toByteArray())
+        const val NAME = "droidjack-files.bin"
+        fun of(store: File) = DjRecord(File(store, NAME))
+        fun key(path: String) = XxHash64.of(DjList.norm(path).toByteArray())
         private val SETTINGS = setOf("ini", "json", "toml", "txt", "yaml", "yml", "xml", "cfg", "log")
         fun isSettings(path: String) = path.substringAfterLast('.', "").lowercase() in SETTINGS
     }
@@ -51,12 +51,12 @@ internal class WjRecord(private val file: File) {
 
 /**
  * Compares a list with what's installed in [store] and cuts it down to what's missing or changed, so only the archives
- * for that are downloaded. Make it before WjInstaller, which then only sees the rest.
+ * for that are downloaded. Make it before DjInstaller, which then only sees the rest.
  */
-internal class WjPlan(private val list: WjList, private val store: File, usable: Boolean) {
-    val paths = WjPaths(list)
-    private val before = if (usable) WjRecord.of(store) else null
-    private val after = WjRecord.of(File(store, "none"))
+internal class DjPlan(private val list: DjList, private val store: File, usable: Boolean) {
+    val paths = DjPaths(list)
+    private val before = if (usable) DjRecord.of(store) else null
+    private val after = DjRecord.of(File(store, "none"))
     /** Every file the list installs, by its exact path. */
     private val all = HashSet<Long>()
     var keptBytes = 0L; private set
@@ -68,7 +68,7 @@ internal class WjPlan(private val list: WjList, private val store: File, usable:
             all += exact(to)
             val f = paths.dest(store, to)
             if (before?.intact(f, to, hash) != true) return false
-            val k = WjRecord.key(to)
+            val k = DjRecord.key(to)
             after.rows[k] = before.rows.getValue(k)
             keptBytes += f.length(); keptFiles++
             return true
@@ -77,9 +77,9 @@ internal class WjPlan(private val list: WjList, private val store: File, usable:
         list.bsas.removeAll { b -> (b.hash != 0L && keep(b.to, b.hash)).also { if (it) done += b.id.lowercase() else all += exact(b.to) } }
         list.merges.removeAll { keep(it.to, it.hash) }
         list.files.removeAll { f ->
-            val low = WjList.norm(f.to)
-            if (low.startsWith(WjList.TEMP + "/")) low.split('/')[1] in done
-            else if (f.kind == WjKind.REMAPPED || fresh(low)) { all += exact(f.to); false }
+            val low = DjList.norm(f.to)
+            if (low.startsWith(DjList.TEMP + "/")) low.split('/')[1] in done
+            else if (f.kind == DjKind.REMAPPED || fresh(low)) { all += exact(f.to); false }
             else keep(f.to, f.hash)
         }
         val need = list.files.mapTo(HashSet()) { it.archive }
@@ -95,7 +95,7 @@ internal class WjPlan(private val list: WjList, private val store: File, usable:
         if (old.rows.isEmpty()) return
         store.walkTopDown().filter { it.isFile }.forEach { f ->
             val rel = f.relativeTo(store).invariantSeparatorsPath
-            if (WjRecord.key(rel) in old.rows && XxHash64.of(rel.toByteArray()) !in all) f.delete()
+            if (DjRecord.key(rel) in old.rows && XxHash64.of(rel.toByteArray()) !in all) f.delete()
         }
         File(store, "mods").walkBottomUp().filter { it.isDirectory && it.list()?.isEmpty() == true }.forEach { it.delete() }
     }
@@ -103,48 +103,48 @@ internal class WjPlan(private val list: WjList, private val store: File, usable:
     /** Writes down what's installed now. Call it when everything is. */
     fun record(stopped: () -> Boolean = { false }) {
         fun row(to: String, asked: Long, onDisk: Long?) {
-            if (stopped()) throw WjInstaller.Stopped()
+            if (stopped()) throw DjInstaller.Stopped()
             val f = paths.dest(store, to)
-            after.rows[WjRecord.key(to)] = WjRecord.Row(asked, onDisk ?: XxHash64.of(f), f.length(), f.lastModified())
+            after.rows[DjRecord.key(to)] = DjRecord.Row(asked, onDisk ?: XxHash64.of(f), f.length(), f.lastModified())
         }
         for (f in list.files) {
-            val low = WjList.norm(f.to)
-            if (low.startsWith(WjList.TEMP + "/") || f.kind == WjKind.REMAPPED || fresh(low)) continue
-            row(f.to, f.hash, if (f.kind == WjKind.TEXTURE) null else f.hash)   // textures are made here, so they differ from the list's
+            val low = DjList.norm(f.to)
+            if (low.startsWith(DjList.TEMP + "/") || f.kind == DjKind.REMAPPED || fresh(low)) continue
+            row(f.to, f.hash, if (f.kind == DjKind.TEXTURE) null else f.hash)   // textures are made here, so they differ from the list's
         }
         for (b in list.bsas) row(b.to, b.hash, null)
         for (m in list.merges) row(m.to, m.hash, m.hash)
-        val real = WjRecord.of(store)
+        val real = DjRecord.of(store)
         real.rows.clear(); real.rows.putAll(after.rows)
         real.save()
     }
 }
 
 /** Reads every installed file again and compares it with what was written down. */
-internal object WjCheck {
+internal object DjCheck {
     /** [bad]: damaged files. [missing]: how many are gone. [changed]: settings files that were edited, which is normal. */
     class Result(val checked: Int, val bad: List<String>, val missing: Int, val changed: Int) { val ok get() = bad.isEmpty() && missing == 0 }
 
     /** Forgets what's wrong, so installing the same list again puts just that back. Null when nothing was written down for the list. */
     fun run(store: File, stopped: () -> Boolean = { false }, onProgress: (Int, Int, Long) -> Unit = { _, _, _ -> }): Result? {
-        val record = WjRecord.of(store)
+        val record = DjRecord.of(store)
         if (record.rows.isEmpty()) return null
         val left = HashSet(record.rows.keys)
         val bad = ArrayList<String>()
         var changed = 0; var n = 0; var bytes = 0L
         val total = record.rows.size
         store.walkTopDown().filter { it.isFile }.forEach { f ->
-            if (stopped()) throw WjInstaller.Stopped()
+            if (stopped()) throw DjInstaller.Stopped()
             val rel = f.relativeTo(store).invariantSeparatorsPath
-            val k = WjRecord.key(rel)
+            val k = DjRecord.key(rel)
             val r = record.rows[k] ?: return@forEach
             if (!left.remove(k)) return@forEach
             val good = f.length() == r.size && XxHash64.of(f) == r.onDisk
             bytes += f.length()
             if (++n % 50 == 0) onProgress(n, total, bytes)
             when {
-                good -> if (f.lastModified() != r.date) record.rows[k] = WjRecord.Row(r.asked, r.onDisk, r.size, f.lastModified())
-                WjRecord.isSettings(rel) -> changed++
+                good -> if (f.lastModified() != r.date) record.rows[k] = DjRecord.Row(r.asked, r.onDisk, r.size, f.lastModified())
+                DjRecord.isSettings(rel) -> changed++
                 else -> { bad += rel; record.rows.remove(k) }
             }
         }

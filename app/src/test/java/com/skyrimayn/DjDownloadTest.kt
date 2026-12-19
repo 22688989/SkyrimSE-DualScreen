@@ -19,7 +19,7 @@ import java.util.Random
 import java.util.zip.GZIPOutputStream
 
 /** Downloads, against a small web server here. */
-class WjDownloadTest {
+class DjDownloadTest {
     @get:Rule val tmp = TemporaryFolder()
     private lateinit var server: ServerSocket
     private val data = ByteArray(700_000).also { Random(3).nextBytes(it) }
@@ -51,8 +51,8 @@ class WjDownloadTest {
     @After fun stop() = server.close()
     private fun definition() = "{\"Size\":${data.size},\"Hash\":\"x\",\"Parts\":[" + (0..2).joinToString(",") { i ->
         val b = data.copyOfRange(i * 300_000, minOf(data.size, (i + 1) * 300_000)); "{\"Index\":$i,\"Offset\":${i * 300_000},\"Size\":${b.size},\"Hash\":\"${XxHash64.text(XxHash64.of(b))}\"}" } + "]}"
-    private fun archive(type: String, vararg f: Pair<String, Any?>, hash: Long = XxHash64.of(data)) = WjArchive(hash, "a.7z", data.size.toLong(), WjSource(type, mapOf(*f)))
-    private fun get(a: WjArchive, link: String? = null): File { val to = File(tmp.root, "a.7z"); WjDownload({ _, _, _ -> link }, pause = {}).fetch(a, to); return to }
+    private fun archive(type: String, vararg f: Pair<String, Any?>, hash: Long = XxHash64.of(data)) = DjArchive(hash, "a.7z", data.size.toLong(), DjSource(type, mapOf(*f)))
+    private fun get(a: DjArchive, link: String? = null): File { val to = File(tmp.root, "a.7z"); DjDownload({ _, _, _ -> link }, pause = {}).fetch(a, to); return to }
 
     @Test fun plainFile() { assertArrayEquals(data, get(archive("Http", "Url" to "$base/f", "Headers" to emptyList<String>())).readBytes()); assertFalse(File(tmp.root, "a.7z.part").exists()) }
     @Test fun carriesOn() { File(tmp.root, "a.7z.part").writeBytes(data.copyOf(250_000)); assertArrayEquals(data, get(archive("Http", "Url" to "$base/f")).readBytes()); assertEquals(listOf("/f bytes=250000-"), asked) }
@@ -62,16 +62,16 @@ class WjDownloadTest {
     @Test fun wabbajackServer() { File(tmp.root, "a.7z.part").writeBytes(data.copyOf(400_000)); assertArrayEquals(data, get(archive("WabbajackCDN", "Url" to "$base/my file")).readBytes()); assertFalse(asked.any { it.endsWith("parts/0") }) }
     @Test fun nexus() {
         assertArrayEquals(data, get(archive("Nexus", "ModID" to "5", "FileID" to "6", "GameName" to "SkyrimSpecialEdition"), "$base/f").readBytes())
-        try { get(archive("Nexus", "ModID" to "5", "FileID" to "6", "GameName" to "ModdingTools")); fail() } catch (e: WjDownload.ByHand) { assertEquals("https://www.nexusmods.com/site/mods/5?tab=files&file_id=6", e.page) }
+        try { get(archive("Nexus", "ModID" to "5", "FileID" to "6", "GameName" to "ModdingTools")); fail() } catch (e: DjDownload.ByHand) { assertEquals("https://www.nexusmods.com/site/mods/5?tab=files&file_id=6", e.page) }
     }
     @Test fun goneOrWrongGoesToThePlayer() {
-        try { get(archive("Http", "Url" to "$base/gone")); fail() } catch (e: WjDownload.ByHand) { assertEquals("$base/gone", e.page) }
-        try { get(archive("Manual", "Url" to "http://site/page")); fail() } catch (e: WjDownload.ByHand) { assertEquals("http://site/page", e.page) }
+        try { get(archive("Http", "Url" to "$base/gone")); fail() } catch (e: DjDownload.ByHand) { assertEquals("$base/gone", e.page) }
+        try { get(archive("Manual", "Url" to "http://site/page")); fail() } catch (e: DjDownload.ByHand) { assertEquals("http://site/page", e.page) }
         try { get(archive("Http", "Url" to "$base/f", hash = 1)); fail() } catch (e: Exception) { assertTrue(e.message!!.contains("isn't the file")) }
         assertFalse(File(tmp.root, "a.7z").exists())
     }
     @Test fun names() {
-        val a = WjArchive(1, "x: y?.7z", 1, WjSource("Http", emptyMap())); val b = WjArchive(2, "X: Y?.7z", 1, WjSource("Http", emptyMap()))
-        assertEquals("x_ y_.7z", WjDownload.fileName(a, listOf(a))); assertEquals("1-x_ y_.7z", WjDownload.fileName(a, listOf(a, b)))
+        val a = DjArchive(1, "x: y?.7z", 1, DjSource("Http", emptyMap())); val b = DjArchive(2, "X: Y?.7z", 1, DjSource("Http", emptyMap()))
+        assertEquals("x_ y_.7z", DjDownload.fileName(a, listOf(a))); assertEquals("1-x_ y_.7z", DjDownload.fileName(a, listOf(a, b)))
     }
 }

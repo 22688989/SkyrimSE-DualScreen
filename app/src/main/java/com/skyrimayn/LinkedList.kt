@@ -238,7 +238,7 @@ object LinkedList {
     }
 
     /**
-     * For a list that is installed straight into the app's storage (see Wabbajack): its folder there, kept from an
+     * For a list that is installed straight into the app's storage (see DroidJack): its folder there, kept from an
      * earlier try at the same [version] and emptied otherwise; with [update], a finished older version is also kept, to
      * be changed into the new one. Not offered or playable until [finish].
      */

@@ -544,7 +544,7 @@ agreement. If you redistribute this project, verify your right to redistribute t
 
 ## Wabbajack
 
-The Wabbajack list installer (`app/src/main/java/com/skyrimayn/Wj*.kt`) was written from the source of
+DroidJack, the Wabbajack list installer (`app/src/main/java/com/skyrimayn/Dj*.kt`) was written from the source of
 [Wabbajack](https://github.com/wabbajack-tools/wabbajack) (GPL-3.0): its modlist format, install steps and BSA
 archive code. Lists come from Wabbajack's public gallery. This app isn't made or supported by the Wabbajack team;
 don't ask them, or a list's author, for help with it.

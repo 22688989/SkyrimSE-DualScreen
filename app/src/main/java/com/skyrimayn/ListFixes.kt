@@ -18,11 +18,11 @@ internal object ListFixes {
         Fix("DovahKit", false, listOf("options", "scripts", "script-packages", "options/worldinput-control-schemes").map { "users/steamuser/AppData/Local/DovahKit/userdata/$it" }),
     )
 
-    private fun saved(filesDir: File) = File(filesDir, "wabbajack/problem_mods.json")
+    private fun saved(filesDir: File) = File(filesDir, "droidjack/problem_mods.json")
 
     fun parse(json: String): List<Fix>? = runCatching {
         val all = JsonPull(json.reader()).value() as Map<*, *>
-        if (WjList.long(all["manifest_version"]) < 2) return null
+        if (DjList.long(all["manifest_version"]) < 2) return null
         ((all["SkyrimSE"] as Map<*, *>)["mod_fixes"] as List<*>).map { it as Map<*, *> }
             .map { m -> Fix(m["mod"] as String, m["disable"].toString() == "true", (m["create_dirs"] as? List<*>).orEmpty().map { it as String }) }
     }.getOrNull()
