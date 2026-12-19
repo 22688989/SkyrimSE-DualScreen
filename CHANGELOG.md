@@ -8,7 +8,7 @@
 - Mods in a list or collection can be switched on or off.
 - Compatibility fixes from Jackify are applied to lists.
 - A Mod Organizer folder from a PC can be moved or copied in and played with its own profiles and load order.
-- Includes fixes from catmona's fork: imported load orders are kept, .esl plugins stay with the masters, and helper DLLs aren't switched off.
+- Includes catmona's fixes: imported load orders are kept, .esl plugins stay with the masters, and helper DLLs aren't switched off; launching no longer looks through every mod file; a game that ends by itself closes with a message instead of a frozen screen; the pad's A and B answer Windows message boxes; and WINE LOG adds Wine's log to bug reports.
 - Updates and problem reports use the GitHub project that built the app.
 
 ## 1.1.0
