@@ -338,7 +338,8 @@ internal fun LauncherPage(gameRunning: Boolean, onBackToGame: () -> Unit, onMods
         val mods by ModManager.mods.collectAsState()
         LaunchedEffect(gameDir) { ModManager.init(context); ModManager.load() }
         val activePlugins = plugins.count { !it.locked && it.active }
-        EntryRow("MOD MANAGER", "${mods.size} mod${if (mods.size == 1) "" else "s"}  ·  $activePlugins plugin${if (activePlugins == 1) "" else "s"}", onMods)
+        val inUse by ModManager.linked.collectAsState()
+        EntryRow("MOD MANAGER", (inUse?.name ?: "${mods.size} mod${if (mods.size == 1) "" else "s"}") + "  ·  $activePlugins plugin${if (activePlugins == 1) "" else "s"}", onMods)
         Selector(LauncherSettings.mods, values, label = "PLAY WITH MODS")
         if ((values[LauncherSettings.mods.key] ?: "Enabled") == "Disabled")
             SkyText("Skyrim starts without your mods' plugins. Your mods stay installed.", 11.sp, Sky.Faint, 0.5.sp, light = true,

@@ -347,7 +347,8 @@ object SkyrimEngine {
         File(gameDir, ".gamenative").delete()
         repeat(30) {
             val existing = SteamService.getInstalledApp(STEAM_APP_ID)
-            if (existing != null && existing.customInstallPath == gameDir) return@withContext true
+            // The folder can have been rebuilt since it was registered, and the engine goes by the marker in it.
+            if (existing != null && existing.customInstallPath == gameDir && LinkedList.markInstalled(File(gameDir))) return@withContext true
 
             val steamApp = SteamService.getAppInfoOf(STEAM_APP_ID)
             if (steamApp == null) {
@@ -370,7 +371,7 @@ object SkyrimEngine {
                         customInstallPath = gameDir,
                     ),
                 )
-                app.gamenative.utils.MarkerUtils.addMarker(gameDir, app.gamenative.enums.Marker.DOWNLOAD_COMPLETE_MARKER)
+                LinkedList.markInstalled(File(gameDir))
                 Timber.i("SkyrimAYN: registered Skyrim SE at $gameDir (depots $depots)")
                 if (SteamService.getInstalledApp(STEAM_APP_ID)?.customInstallPath == gameDir) return@withContext true
             }
@@ -572,7 +573,7 @@ object SkyrimEngine {
             ModManager.whileIdle { ModOverlay.prepare(context.filesDir, File(gameDir)) }
             val linked = LinkedList.active(context.filesDir)?.takeIf { ModOverlay.activeDir() != null }
             // The linked folder may just have been rebuilt: put the companion back in.
-            if (linked != null) ModOverlay.activeDir()?.let { installSkse(context, it) }
+            if (linked != null) ModOverlay.activeDir()?.let { installSkse(context, it); LinkedList.markInstalled(File(it)) }
             LinkedList.applyInis(SkyrimIni.myGamesDir(c.rootDir), linked)
             runCatching {
                 SkyrimIni.applyLauncherSettings(c.rootDir, gameDir, w, h, LauncherSettings.get(LauncherSettings.quality))

@@ -353,6 +353,14 @@ object LinkedList {
         return root
     }
 
+    /** The engine only starts a game whose folder has this file. A rebuild takes it away, and a link to it can lead nowhere. */
+    internal const val INSTALLED = ".download_complete"
+    fun markInstalled(root: File): Boolean {
+        val f = File(root, INSTALLED)
+        if (f.exists()) return true
+        return runCatching { Files.deleteIfExists(f.toPath()); f.createNewFile() }.getOrDefault(false)
+    }
+
     /** One path in the merged folder: a file from its winning source, or a folder of children. */
     private class Node {
         /** Lowercased name to (spelling, node): Skyrim doesn't care about case, the app's storage does. */

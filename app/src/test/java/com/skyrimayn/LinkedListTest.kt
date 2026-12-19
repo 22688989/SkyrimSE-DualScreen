@@ -70,6 +70,17 @@ class LinkedListTest {
         assertEquals(before, snapshot(game) + snapshot(list))
     }
 
+    @Test fun theEngineSeesTheGameAfterARebuild() {
+        val m = LinkedList.INSTALLED
+        val root = LinkedList.build(files, setup(), game)
+        assertTrue(LinkedList.markInstalled(root)); assertTrue(File(root, m).exists()); assertFalse(File(game, m).exists())
+        LinkedList.build(files, setup(), game)
+        assertFalse(File(root, m).exists()); assertTrue(LinkedList.markInstalled(root)); assertTrue(File(root, m).exists())
+        // Linked from the player's folder, then deleted there.
+        w(File(game, m), ""); LinkedList.build(files, setup(), game); assertTrue(link(File(root, m)))
+        File(game, m).delete(); assertFalse(File(root, m).exists())
+        assertTrue(LinkedList.markInstalled(root)); assertTrue(File(root, m).exists()); assertFalse(link(File(root, m))); assertFalse(File(game, m).exists())
+    }
     @Test fun wholeFoldersAreOneLinkButSkseIsReal() {
         val r = LinkedList.build(files, setup(), game)
         assertTrue(link(File(r, "Data/Textures")))
