@@ -117,18 +117,27 @@ object ModOverlay {
     }
 
     /** The Script Extender installed in the app (its files in the mirror, by their path in the game folder); empty when there's none for this Skyrim. */
-    fun skseFiles(filesDir: File, game: File): Map<String, File> = runCatching {
-        val root = rootFor(filesDir, game)
-        val mods = File(game, "SkyrimAYN/mods.json").takeIf { it.isFile }?.let { JSONObject(it.readText()) }?.optJSONArray("mods") ?: return emptyMap()
-        val paths = Paths(root)
+    fun skseFiles(filesDir: File, game: File): Map<String, File> =
+        try { findSkse(filesDir, game) } catch (e: Exception) { Timber.w(e, "SkyrimAYN: the app's SKSE can't be read"); emptyMap<String, File>() }
+
+    private fun findSkse(filesDir: File, game: File): Map<String, File> {
+        val none = emptyMap<String, File>()
+        val index = File(game, "SkyrimAYN/mods.json").takeIf { it.isFile } ?: return none
+        val mods = JSONObject(index.readText()).optJSONArray("mods") ?: return none
+        val paths = Paths(rootFor(filesDir, game))
         for (i in 0 until mods.length()) {
-            val files = mods.getJSONObject(i).optJSONArray("files")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
+            val list = mods.getJSONObject(i).optJSONArray("files") ?: continue
+            val files: List<String> = List(list.length()) { list.getString(it) }
             if (files.none { it.equals(ModManager.ROOT + LinkedList.SKSE_LOADER, true) }) continue
-            val found = files.map { rel -> (if (rel.startsWith(ModManager.ROOT)) rel.removePrefix(ModManager.ROOT) else "Data/$rel") to place(paths, rel) }.filter { (_, f) -> f.isFile && !isLink(f) }.toMap()
+            val found = LinkedHashMap<String, File>()
+            for (rel in files) {
+                val f = place(paths, rel)
+                if (f.isFile && !isLink(f)) found[if (rel.startsWith(ModManager.ROOT)) rel.removePrefix(ModManager.ROOT) else "Data/$rel"] = f
+            }
             if (found.keys.any { it.equals("skse64_1_7_104.dll", true) }) return found
         }
-        emptyMap()
-    }.getOrElse { Timber.w(it, "SkyrimAYN: the app's SKSE can't be read"); emptyMap() }
+        return none
+    }
 
     private fun place(base: File, rel: String) = if (rel.startsWith(ModManager.ROOT)) File(base, rel.removePrefix(ModManager.ROOT)) else File(base, "Data/$rel")
     private fun place(paths: Paths, rel: String) = if (rel.startsWith(ModManager.ROOT)) paths[rel.removePrefix(ModManager.ROOT)] else paths["Data/$rel"]
