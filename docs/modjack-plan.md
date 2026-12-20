@@ -1,0 +1,151 @@
+# ModJack project plan
+
+Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [CLAUDE.md](../CLAUDE.md).
+
+Last updated December 20, 2026, at commit `56dd63b`, the latest app build.
+
+## Goal
+
+Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the SkyrimSE-DualScreen app, with no PC, Mod Organizer or DroidDeck involved in installing or playing them. Later, offer the result to the original project.
+
+## Where it stands
+
+| Part | State |
+|---|---|
+| Public fork, branch `modjack` | Commit `56dd63b` builds and passes its tests |
+| APK of `56dd63b` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50650056967), kept until March 20, 2027 |
+| Original app | No changes on its `main` since December 1, 2026 (`ec62cca`), so the fork is up to date with it |
+| catmona's fork | All seven of its app fixes are in. Nothing newer than November 25, 2026 |
+| On the Thor | Unmodded Skyrim reaches the main menu. A Dragonborn's Fate installed and reached the game, but never yet with SKSE running |
+| The list right now | Has to be installed again: the app was uninstalled before the last update, which deletes installed lists. The archives should still be in the download folder |
+
+## What has been built
+
+| Area | What it does |
+|---|---|
+| Wabbajack lists | Gallery with search and filters, `.wabbajack` files and links, install, update, check, repair, profiles, optional mods, crash logs |
+| Nexus collections | Search, links, optional mods, installer choices, patches, conflict rules, load order, updates |
+| Lists from a PC | Move or copy a finished Mod Organizer folder into the app |
+| Storage | Downloads on internal storage, SD card or a chosen folder. Installed mods on internal storage |
+| Downloads | Pause, resume, speed limit, several files at once, hash checks, notification |
+| Screens | MODJACK tab, list details on the top screen, time left, speed, files and log |
+| SKSE | Found in any folder of a list. Can also be installed from setup or the launcher, for lists without their own |
+| Console | Optional CONSOLE tab with common commands |
+| Keyboard | Capitals and symbols reach the game |
+| Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings |
+| catmona's fixes | Load order on import, `.esl` order, helper DLLs, faster launch, game-exit message, pad answers Windows dialogs, WINE LOG |
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| Edit the dual-screen app, not run Jackify in DroidDeck | The owner's choice. Jackify is a Linux PC program that needs Steam and Protontricks |
+| Build a list's game folder from links, without Mod Organizer | Nothing is copied twice and the list's own files stay unchanged |
+| Installed mods on internal storage only | The original app's own test: about 225 seconds to the menu from shared storage, 38 from app storage, with 26 mods |
+| Public fork is the main copy, private repository only builds | The APK packs closed GameNative libraries, so it may not be offered publicly. The fork has to stay available for a later merge |
+| One signing key for every build | Android refuses an update signed with another key, and uninstalling deletes lists |
+| Name: ModJack for Android | Chosen by the owner. DroidJack was dropped because Android spyware has that name |
+| Download folder `modjack_downloads` | The owner's request: no spaces or capitals |
+| SKSE offered in setup and in the launcher | The owner's request: nearly all lists need it |
+| Console tab off by default | The owner's request: only there when switched on |
+
+## Problems found on the Thor
+
+| Problem | Cause | State |
+|---|---|---|
+| "Game not installed" | Rebuilding a list's folder removed the marker file the engine looks for | Fixed, confirmed on the Thor |
+| Download started as soon as a storage was tapped, no progress shown | Design mistakes in the first build | Fixed in code, the new screens aren't confirmed yet |
+| A list's mods missing from MODS | Only mods installed one by one were shown | Fixed in code, not confirmed yet |
+| Downloads at 4 to 5 MB/s | Not known. Suspected: DOWNLOAD SPEED was set to 5 MB/s, or the average was shown as the speed | The current speed is shown now. Check on the next download |
+| Only four plugins, no SkyUI | The list's base profile has neither. SkyUI is in the Extended profile | Explained in the reference |
+| "SkyUI error code 1", SKSE not running | The list keeps SKSE in a folder the installer skipped | Fixed in code, not confirmed yet |
+| DynDOLOD's DLL and scripts don't match | Inferred: the same missing SKSE files | Check with the SKSE fix |
+| No capitals on the on-screen keyboard | Bug in the original app: Shift never reached Skyrim | Fixed in code, not confirmed yet |
+| SKSE shown as `7d ee b7 7deeb793-fe96` | Inferred: Nexus gives a storage ID instead of a file name | Fixed in code, not confirmed yet |
+| SKSE couldn't be installed while a list was in use | Mistake in the first SKSE build | Fixed in code, not confirmed yet |
+| Anniversary Edition content downloads again after a reinstall | With mods on, it goes into the app's storage | Not changed. The reference describes how to keep it |
+
+## Next steps
+
+### 1. Finish the A Dragonborn's Fate test
+
+1. Install the APK of `56dd63b` over the current app. Don't uninstall.
+2. MODJACK > GET A WABBAJACK LIST > A Dragonborn's Fate. Choose the same storage as before, then START DOWNLOAD. It should find the old archives and download little.
+3. PLAY THIS LIST, choose A Dragonborn's Fate Extended, press Play and start a **new game**.
+4. Go through tests 1 to 10 below.
+
+If it fails: turn on WINE LOG, make it happen again, tap REPORT A PROBLEM, and bring the zip and a photo to the session. The first start with SKSE may be slow or crash, because the list's SKSE plugins load for the first time.
+
+### 2. Fix what the test shows
+
+One problem per session and commit. Add a test for it where the code can be tested off the device.
+
+### 3. Widen the tests, one at a time
+
+1. A small Nexus collection made for Skyrim 1.7.104. None has been chosen yet.
+2. Keizaal, a mid-sized Wabbajack list (about 39 GB download, 43 GB installed).
+3. Tuxborn Low Only (140 GB download, 219 GB installed). Expect trouble: it uses Community Shaders, and the README warns that lighting overhauls can stop Skyrim from starting.
+
+### 4. Clean up and merge into the fork's `main`
+
+When stage 1 works, and the owner says so:
+
+1. Check the original app and catmona's fork for new work and bring it in.
+2. Merge `modjack` into `main` on the public fork.
+3. Delete the old branches `droidjack` and `wabbajack-linked-lists` if they still exist. Everything in them is in `modjack`.
+4. Keep `modjack` as the branch that builds the APK, or change the workflow's branch.
+
+### 5. Offer it to Plus-Cloud
+
+Only when the owner decides to:
+
+1. Search their issues and pull requests for Wabbajack and Mod Organizer, then open an issue that describes the idea. They have no written rule about AI, and nearly all of their own commits credit Claude as co-author.
+2. Ask in what size they want it. The whole change is over 7,000 lines. The keyboard fix and catmona's fixes are useful to them on their own.
+3. On a separate branch, take out the fork-only parts: `.github/workflows/build-apk.yml`, `tools/modjack`, `CLAUDE.md`, this page, the "Building it" paragraph in the README and the `REPO` setting in `app/build.gradle.kts` unless they want it.
+4. Keep catmona's commits under her name, or leave them out if she has sent them herself.
+
+## Tests on the Thor
+
+Fill in the result and date after each one.
+
+| # | Test | How to tell it works | Result |
+|---|---|---|---|
+| 1 | Update over the old app | Lists, sign-ins and settings are still there | Works (December 20, 2026, earlier build) |
+| 2 | Old downloads are found | The folder is `modjack_downloads` and little is downloaded | |
+| 3 | Top screen while downloading | Time left, speed, files and log | |
+| 4 | Extended profile with SKSE | No SkyUI or DynDOLOD message, the game starts | |
+| 5 | Mods are on | ⚙ > PLUGINS LOADED BY THE GAME shows up to 36 plugins with a save loaded | |
+| 6 | SkyUI | The inventory is a list with columns, MOD CONFIGURATION is under System | |
+| 7 | Capitals | Name the character with a capital letter | |
+| 8 | Console tab | ⚙ > CONSOLE TAB on, then `tgm` | |
+| 9 | Save and load | Save, quit, start again, load | |
+| 10 | Longer play | 30 minutes without a crash, note the FPS | |
+| 11 | SKSE from the launcher | SCRIPT EXTENDER (SKSE) says INSTALLED, and MODS shows its real name | |
+| 12 | REPAIR | Finishes and the list still plays | |
+| 13 | Profile change | The other profile's mods load in a new game | |
+| 14 | List off | SWITCH LIST OFF brings back unmodded Skyrim | |
+| 15 | Nexus collection | Installs, shows its notes, starts | |
+| 16 | List update | Only changed files download | |
+| 17 | Keizaal | Installs and starts | |
+| 18 | Tuxborn Low Only | Installs and starts | |
+
+## Known limits
+
+- Skyrim 1.7.104 only.
+- Not included: making lists, other games, Mod Organizer and PC tools, repairing the game's own files.
+- Collections: no scripted (C#) installers, no `SkyrimPrefs.ini` changes.
+- Textures that Wabbajack re-encodes smaller are shrunk by dropping their largest sizes, so some are bigger.
+- The top screen's guide page only shows guides hosted on GitHub.
+- Nexus's live answers could only be tested on the device so far, because earlier sessions couldn't reach its API.
+
+## Loose ends
+
+- GitHub warns that Node.js 20 and `actions/setup-java@v4` are outdated. The build works, but the action versions will need an update.
+- Each private build uses about 20 of the account's included GitHub Actions minutes. Pushing to the private repository only when an APK is wanted would save them.
+- `modjack.md` gives the test status in short. This page has the full list.
+
+## Open questions for the owner
+
+1. Is the `FORK_KEYSTORE.txt` file saved somewhere safe outside the chat? GitHub can't show a stored secret again, and without the key every later build needs an uninstall.
+2. Which small Nexus collection should be tested?
+3. Should this go to Plus-Cloud at all, and as one piece or in parts?
