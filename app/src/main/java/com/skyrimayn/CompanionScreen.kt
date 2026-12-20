@@ -57,7 +57,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** In-game companion, styled after Skyrim's own menus (see SkyUi.kt). */
-private enum class Tab(val label: String) { CHARACTER("CHARACTER"), QUESTS("QUESTS"), ITEMS("ITEMS"), MAGIC("MAGIC"), MAP("MAP") }
+private enum class Tab(val label: String) { CHARACTER("CHARACTER"), QUESTS("QUESTS"), ITEMS("ITEMS"), MAGIC("MAGIC"), MAP("MAP"), CONSOLE("CONSOLE") }
 
 @Composable
 fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSettings: Boolean = false) {
@@ -77,6 +77,9 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
     val iconSheet by GameIcons.sheet.collectAsState()   // redraw once the game's icons are ready
     // Menus pause the game like the game's own (the Character page and quick bar don't, so they stay quick).
     val values by LauncherSettings.values.collectAsState()
+    val tabs = Tab.entries.filter { it != Tab.CONSOLE || values[LauncherSettings.consoleTab.key] == "On" }
+    LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.CHARACTER }
+    LaunchedEffect(Unit) { SkyrimConsole.reset() }
     val pauseOn = (values[LauncherSettings.pauseMenus.key] ?: LauncherSettings.pauseMenus.default) == "On"
     val paused = inGame && pauseOn && (showSettings || tab in setOf(Tab.QUESTS, Tab.ITEMS, Tab.MAGIC, Tab.MAP))
     LaunchedEffect(paused) { Link.setPause(paused) }
@@ -85,7 +88,7 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
 
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF161616), Sky.Bg), radius = 1400f))) {
         Column(Modifier.fillMaxSize()) {
-            TabStrip(tab, player?.name.orEmpty(), paused, { if (it != Tab.MAP) mapFocus = null; if (it != tab) GameSounds.play(GameSounds.Cue.TAB); tab = it },
+            TabStrip(tabs, tab, player?.name.orEmpty(), paused, { if (it != Tab.MAP) mapFocus = null; if (it != tab) GameSounds.play(GameSounds.Cue.TAB); tab = it },
                 onSettings = { GameSounds.play(GameSounds.Cue.OK); showSettings = true })
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val p = player
@@ -95,6 +98,7 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
                         Tab.QUESTS -> QuestsTab(onShowOnMap = { mapFocus = it; tab = Tab.MAP })
                         Tab.ITEMS -> ItemsTab(p, lists) { toast = it }
                         Tab.MAGIC -> MagicTab(p, lists) { toast = it }
+                        Tab.CONSOLE -> ConsoleTab { toast = it }
                         Tab.MAP -> MapTab(p, mapFocus) { m ->
                             // Fast travel: unpause first, like closing the map, then travel.
                             Link.setPause(false)
@@ -135,11 +139,11 @@ private fun BoxScope.Notice(text: String) {
 }
 
 @Composable
-private fun TabStrip(current: Tab, name: String, paused: Boolean, onSelect: (Tab) -> Unit, onSettings: () -> Unit) {
+private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolean, onSelect: (Tab) -> Unit, onSettings: () -> Unit) {
     val haptic = rememberHaptics()
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tab.entries.forEach { t ->
+            tabs.forEach { t ->
                 val sel = t == current
                 Box(
                     Modifier.weight(if (t == Tab.CHARACTER) 1.35f else 1f).clickable {
@@ -1176,6 +1180,7 @@ private fun InGameSettings(onClose: () -> Unit, onNotice: (String) -> Unit) {
                 SelectorRow("MENU SOUNDS", LauncherSettings.menuSounds.options, values[LauncherSettings.menuSounds.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.menuSounds, it) }
                 SelectorRow("HAPTICS", LauncherSettings.haptics.options, values[LauncherSettings.haptics.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.haptics, it) }
                 SelectorRow("DIM WITH GAME LIGHT", LauncherSettings.gameLightDim.options, values[LauncherSettings.gameLightDim.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.gameLightDim, it) }
+                SelectorRow("CONSOLE TAB", LauncherSettings.consoleTab.options, values[LauncherSettings.consoleTab.key] ?: LauncherSettings.consoleTab.default, { it.uppercase() }) { pick(LauncherSettings.consoleTab, it) }
                 SectionHeader("ACHIEVEMENTS")
                 EntryRow("STEAM ACHIEVEMENTS", Achievements.summary(achievements) ?: "VIEW") { showAchievements = true }
                 SelectorRow("UNLOCK POPUP", LauncherSettings.achievementPopup.options, values[LauncherSettings.achievementPopup.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.achievementPopup, it) }

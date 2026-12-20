@@ -101,9 +101,40 @@ The speed shown is for the last 30 seconds. Five files download at once by defau
 1. On the launcher, MOD MANAGER shows the name of the list in use, and PLAY WITH MODS says Enabled.
 2. In the game, with a save loaded, tap the gear on the bottom screen and scroll to PLUGINS LOADED BY THE GAME. This is the surest check, because the list comes from Skyrim itself. At the main menu it is still empty.
 
-In A Dragonborn's Fate, look for `unofficial skyrim special edition patch.esp` and `SkyUI_SE.esp`. The inventory is SkyUI's list with columns, and the pause menu has MOD CONFIGURATION under System after the cart ride. The intro can look almost normal.
+That screen shows 36 plugins at most, and leaves out the base game, its DLC and Creation Club content.
+
+### Profiles of A Dragonborn's Fate
+
+Which mods are loaded depends on the profile. CHANGE PROFILE on the list's page switches between them without downloading again. Start a new game after switching.
+
+| Profile | What to expect |
+|---|---|
+| Base | Bug fixes. Only a few plugins, such as `unofficial skyrim special edition patch.esp`, and Skyrim's standard menus. No SkyUI |
+| A Dragonborn's Fate Extended | About 40 plugins. The inventory is SkyUI's list with columns, and the pause menu has MOD CONFIGURATION under System after the cart ride |
+
+The intro can look almost normal with both.
 
 The MODS tab shows the mods of the list in use. MOD LISTS shows the installed lists.
+
+## Console tab
+
+An optional tab on the bottom screen for Skyrim's console. It's off by default and only there while playing.
+
+1. In the game, tap the gear and set CONSOLE TAB to On.
+2. Open the CONSOLE tab and tap a command. The app opens the console, types the command and closes the console again.
+
+| Part | What it does |
+|---|---|
+| TYPE A COMMAND | Opens the keyboard for any command. The last six are kept under RECENT |
+| OPEN CONSOLE | Opens or closes the console on the top screen. Use it when the two get out of step |
+| ON / OFF | `tgm`, `tim`, `tcl`, `tdetect`, `tcai`, `tai`, `tfc`, `tm`. The same button switches it off again |
+| GO TO | `coc qasmoke`, `coc riverwood`, `coc whiterundragonsreach` |
+| CHARACTER | Gold, lockpicks, a level, carry weight, speed, all spells, `showracemenu` |
+| WORLD | Noon, clear sky, all map places, map fog |
+
+Commands that can't simply be undone need a second tap. Save before using any of them.
+
+The app presses the keys a player would, so it can't see whether the console really opened. If nothing happens, use OPEN CONSOLE and look at the top screen.
 
 ## Lists checked for 1.7.104
 
@@ -122,6 +153,7 @@ All three are Wabbajack lists, not Nexus collections.
 | Problem | Cause | What to do |
 |---|---|---|
 | "Game not installed" when pressing Play with a list | A bug in the first builds: rebuilding a list's folder removed the file that marks the game as installed | Update the app. Fixed on December 19, 2026 |
+| A Dragonborn's Fate has no SkyUI and only four plugins | Probably the base profile, which doesn't have it. Not confirmed yet | Open the list, CHANGE PROFILE, choose Extended, and start a new game |
 | A list's mods are in LOAD ORDER but not in MODS | The first builds only showed mods installed one by one | Update the app |
 | Downloads start as soon as a storage is tapped | How the first builds worked | Update the app. START DOWNLOAD now starts them |
 | The downloaded mods can't be found | Installed mods are in private storage. The archives are in the download folder | Look for `modjack_downloads` at the top of each storage |
@@ -142,8 +174,9 @@ Report ModJack problems to this fork, not to Plus-Cloud.
 |---|---|
 | Updating over an older build | Works (December 20, 2026) |
 | Skyrim without mods | Reaches the main menu (December 20, 2026) |
-| A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). Loaded plugins, longer play and saving aren't confirmed yet |
+| A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). Four plugins and no SkyUI were loaded, probably the base profile. Extended, longer play and saving aren't confirmed yet |
 | Capitals with the on-screen keyboard | Fixed in code, not tested yet |
+| Console tab | Not tested yet |
 | List details on the top screen | Not tested yet |
 | Nexus collections | Not tested yet |
 | Large lists, such as Tuxborn | Not tested yet |

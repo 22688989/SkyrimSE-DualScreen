@@ -32,6 +32,89 @@ class IMEInputReceiver(
             ')', '!', '@', '#', '$', '%', '^', '&', '*', '(',
             '_', '+', '{', '}', '|', ':', '"', '<', '>', '?', '~',
         )
+
+        /** Presses [char]'s key, held for [hold] ms, and waits for it. False when no key types it. */
+        fun press(xServer: XServer, char: Char, hold: Long = 0): Boolean {
+            val key = charToKeyDispatch(char) ?: return false
+            // Shift is a key of its own to the game: Keyboard.onKeyEvent ignores an event's meta state. It's held a moment
+            // on both sides of the letter, or a game that looks at the keys once a frame would miss it.
+            if (key.requiresShift) { xServer.injectKeyPress(XKeycode.KEY_SHIFT_L); Thread.sleep(SHIFT_MS) }
+            try {
+                xServer.keyboard.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key.keyCode))
+                Thread.sleep(if (key.requiresShift) maxOf(hold, SHIFT_MS) else hold)
+                xServer.keyboard.onKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key.keyCode))
+            } finally {
+                if (key.requiresShift) { Thread.sleep(SHIFT_MS); xServer.injectKeyRelease(XKeycode.KEY_SHIFT_L) }
+            }
+            return true
+        }
+
+        private data class KeyDispatch(
+            val keyCode: Int,
+            val requiresShift: Boolean,
+        )
+
+        private fun charToKeyDispatch(char: Char): KeyDispatch? {
+            val isUppercaseLetter = char in 'A'..'Z'
+            val normalizedChar = if (isUppercaseLetter) char.lowercaseChar() else char
+
+            val keyCode = when (normalizedChar) {
+                'a' -> KeyEvent.KEYCODE_A
+                'b' -> KeyEvent.KEYCODE_B
+                'c' -> KeyEvent.KEYCODE_C
+                'd' -> KeyEvent.KEYCODE_D
+                'e' -> KeyEvent.KEYCODE_E
+                'f' -> KeyEvent.KEYCODE_F
+                'g' -> KeyEvent.KEYCODE_G
+                'h' -> KeyEvent.KEYCODE_H
+                'i' -> KeyEvent.KEYCODE_I
+                'j' -> KeyEvent.KEYCODE_J
+                'k' -> KeyEvent.KEYCODE_K
+                'l' -> KeyEvent.KEYCODE_L
+                'm' -> KeyEvent.KEYCODE_M
+                'n' -> KeyEvent.KEYCODE_N
+                'o' -> KeyEvent.KEYCODE_O
+                'p' -> KeyEvent.KEYCODE_P
+                'q' -> KeyEvent.KEYCODE_Q
+                'r' -> KeyEvent.KEYCODE_R
+                's' -> KeyEvent.KEYCODE_S
+                't' -> KeyEvent.KEYCODE_T
+                'u' -> KeyEvent.KEYCODE_U
+                'v' -> KeyEvent.KEYCODE_V
+                'w' -> KeyEvent.KEYCODE_W
+                'x' -> KeyEvent.KEYCODE_X
+                'y' -> KeyEvent.KEYCODE_Y
+                'z' -> KeyEvent.KEYCODE_Z
+                '0', ')' -> KeyEvent.KEYCODE_0
+                '1', '!' -> KeyEvent.KEYCODE_1
+                '2', '@' -> KeyEvent.KEYCODE_2
+                '3', '#' -> KeyEvent.KEYCODE_3
+                '4', '$' -> KeyEvent.KEYCODE_4
+                '5', '%' -> KeyEvent.KEYCODE_5
+                '6', '^' -> KeyEvent.KEYCODE_6
+                '7', '&' -> KeyEvent.KEYCODE_7
+                '8', '*' -> KeyEvent.KEYCODE_8
+                '9', '(' -> KeyEvent.KEYCODE_9
+                ' ' -> KeyEvent.KEYCODE_SPACE
+                '\n' -> KeyEvent.KEYCODE_ENTER
+                '-', '_' -> KeyEvent.KEYCODE_MINUS
+                '=', '+' -> KeyEvent.KEYCODE_EQUALS
+                '[', '{' -> KeyEvent.KEYCODE_LEFT_BRACKET
+                ']', '}' -> KeyEvent.KEYCODE_RIGHT_BRACKET
+                '\\', '|' -> KeyEvent.KEYCODE_BACKSLASH
+                ';', ':' -> KeyEvent.KEYCODE_SEMICOLON
+                '\'', '"' -> KeyEvent.KEYCODE_APOSTROPHE
+                ',', '<' -> KeyEvent.KEYCODE_COMMA
+                '.', '>' -> KeyEvent.KEYCODE_PERIOD
+                '/', '?' -> KeyEvent.KEYCODE_SLASH
+                '`', '~' -> KeyEvent.KEYCODE_GRAVE
+                else -> null
+            } ?: return null
+
+            val requiresShift = isUppercaseLetter || char in SHIFTED_SYMBOLS
+
+            return KeyDispatch(keyCode = keyCode, requiresShift = requiresShift)
+        }
     }
 
     private var imeSessionActive = false
@@ -109,26 +192,10 @@ class IMEInputReceiver(
         }
     }
 
-    private data class KeyDispatch(
-        val keyCode: Int,
-        val requiresShift: Boolean,
-    )
-
     private fun sendCharacterToGame(char: Char) {
         val keyDispatch = charToKeyDispatch(char)
         if (keyDispatch != null) {
-            // Shift is a key of its own to the game: Keyboard.onKeyEvent ignores an event's meta state. It's held a moment
-            // on both sides of the letter, or a game that looks at the keys once a frame would miss it.
-            typing.execute {
-                if (keyDispatch.requiresShift) { xServer.injectKeyPress(XKeycode.KEY_SHIFT_L); Thread.sleep(SHIFT_MS) }
-                try {
-                    xServer.keyboard.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyDispatch.keyCode))
-                    if (keyDispatch.requiresShift) Thread.sleep(SHIFT_MS)
-                    xServer.keyboard.onKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyDispatch.keyCode))
-                } finally {
-                    if (keyDispatch.requiresShift) { Thread.sleep(SHIFT_MS); xServer.injectKeyRelease(XKeycode.KEY_SHIFT_L) }
-                }
-            }
+            typing.execute { press(xServer, char) }
 
             Timber.v(
                 "IMEInputReceiver: Sent char '$char' as keyCode ${keyDispatch.keyCode} (shift=${keyDispatch.requiresShift})",
@@ -136,68 +203,6 @@ class IMEInputReceiver(
         } else {
             Timber.w("IMEInputReceiver: Could not map character '$char' to keyCode")
         }
-    }
-
-    private fun charToKeyDispatch(char: Char): KeyDispatch? {
-        val isUppercaseLetter = char in 'A'..'Z'
-        val normalizedChar = if (isUppercaseLetter) char.lowercaseChar() else char
-
-        val keyCode = when (normalizedChar) {
-            'a' -> KeyEvent.KEYCODE_A
-            'b' -> KeyEvent.KEYCODE_B
-            'c' -> KeyEvent.KEYCODE_C
-            'd' -> KeyEvent.KEYCODE_D
-            'e' -> KeyEvent.KEYCODE_E
-            'f' -> KeyEvent.KEYCODE_F
-            'g' -> KeyEvent.KEYCODE_G
-            'h' -> KeyEvent.KEYCODE_H
-            'i' -> KeyEvent.KEYCODE_I
-            'j' -> KeyEvent.KEYCODE_J
-            'k' -> KeyEvent.KEYCODE_K
-            'l' -> KeyEvent.KEYCODE_L
-            'm' -> KeyEvent.KEYCODE_M
-            'n' -> KeyEvent.KEYCODE_N
-            'o' -> KeyEvent.KEYCODE_O
-            'p' -> KeyEvent.KEYCODE_P
-            'q' -> KeyEvent.KEYCODE_Q
-            'r' -> KeyEvent.KEYCODE_R
-            's' -> KeyEvent.KEYCODE_S
-            't' -> KeyEvent.KEYCODE_T
-            'u' -> KeyEvent.KEYCODE_U
-            'v' -> KeyEvent.KEYCODE_V
-            'w' -> KeyEvent.KEYCODE_W
-            'x' -> KeyEvent.KEYCODE_X
-            'y' -> KeyEvent.KEYCODE_Y
-            'z' -> KeyEvent.KEYCODE_Z
-            '0', ')' -> KeyEvent.KEYCODE_0
-            '1', '!' -> KeyEvent.KEYCODE_1
-            '2', '@' -> KeyEvent.KEYCODE_2
-            '3', '#' -> KeyEvent.KEYCODE_3
-            '4', '$' -> KeyEvent.KEYCODE_4
-            '5', '%' -> KeyEvent.KEYCODE_5
-            '6', '^' -> KeyEvent.KEYCODE_6
-            '7', '&' -> KeyEvent.KEYCODE_7
-            '8', '*' -> KeyEvent.KEYCODE_8
-            '9', '(' -> KeyEvent.KEYCODE_9
-            ' ' -> KeyEvent.KEYCODE_SPACE
-            '\n' -> KeyEvent.KEYCODE_ENTER
-            '-', '_' -> KeyEvent.KEYCODE_MINUS
-            '=', '+' -> KeyEvent.KEYCODE_EQUALS
-            '[', '{' -> KeyEvent.KEYCODE_LEFT_BRACKET
-            ']', '}' -> KeyEvent.KEYCODE_RIGHT_BRACKET
-            '\\', '|' -> KeyEvent.KEYCODE_BACKSLASH
-            ';', ':' -> KeyEvent.KEYCODE_SEMICOLON
-            '\'', '"' -> KeyEvent.KEYCODE_APOSTROPHE
-            ',', '<' -> KeyEvent.KEYCODE_COMMA
-            '.', '>' -> KeyEvent.KEYCODE_PERIOD
-            '/', '?' -> KeyEvent.KEYCODE_SLASH
-            '`', '~' -> KeyEvent.KEYCODE_GRAVE
-            else -> null
-        } ?: return null
-
-        val requiresShift = isUppercaseLetter || char in SHIFTED_SYMBOLS
-
-        return KeyDispatch(keyCode = keyCode, requiresShift = requiresShift)
     }
 
     fun showKeyboard() {

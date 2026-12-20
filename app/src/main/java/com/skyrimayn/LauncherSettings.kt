@@ -79,6 +79,8 @@ object LauncherSettings {
     val gameLightDim = Choice("game_light_dim", "Dim with game light", listOf("Off", "On"), "On")
     /** Bottom-screen menus pause the game, like the game's own menus. Off by default: play while you browse. */
     val pauseMenus = Choice("pause_menus", "Pause in menus", listOf("On", "Off"), "Off")
+    /** A tab on the companion with Skyrim's console commands (see SkyrimConsole). */
+    val consoleTab = Choice("console_tab", "Console tab", listOf("Off", "On"), "Off")
     val menuSounds = Choice("menu_sounds", "Menu sounds", listOf("On", "Off"), "On")
     /** Play with or without mods (also the escape hatch when a mod stops the game starting). */
     val mods = Choice("mods", "Mods", listOf("Enabled", "Disabled"), "Enabled")
@@ -98,7 +100,7 @@ object LauncherSettings {
     val language = Choice("language", "Language", I18n.languages.map { it.first }, "English")
 
     val all = listOf(language, resolution, upscaling, quality, fpsCap, fpsCustom, power, translator, companion, heatGuard, wineLog, hudCompass, hudBars, hudEnemy, haptics, perfHud, frameGen,
-        pauseMenus, menuSounds, mods, achievementPopup, achievementSound, adultMods, itemSort, gyroAim, gyroSensitivity, gameLightDim, listDownloads, listSpeed)
+        pauseMenus, consoleTab, menuSounds, mods, achievementPopup, achievementSound, adultMods, itemSort, gyroAim, gyroSensitivity, gameLightDim, listDownloads, listSpeed)
 
     /** Which parts of the game's HUD to hide, as the plugin's mask (1 compass, 2 bars, 4 enemy health). */
     fun hudMask(): Int = (if (get(hudCompass) == "Hidden") 1 else 0) or (if (get(hudBars) == "Hidden") 2 else 0)
