@@ -63,6 +63,15 @@ To download it once and keep it:
 
 Don't download it while a list is in use. It adds content that the list wasn't built for.
 
+## Script Extender (SKSE)
+
+Most mods and nearly all lists need the Skyrim Script Extender. There are two ways to install it, both of which get version 2.3.1, made for Skyrim 1.7.104, from Nexus Mods:
+
+- **In setup:** step 4 offers it once. It's optional, and NOT NOW skips it.
+- **Later:** on the launcher's bottom screen, under PLAY WITH MODS, tap SCRIPT EXTENDER (SKSE).
+
+A list that brings its own SKSE uses that one. A list without it uses the one installed here. Play stops with a message when a list needs SKSE and there is none.
+
 ## Installing a list
 
 1. Mod Manager > MODJACK > GET A WABBAJACK LIST, or GET A NEXUS COLLECTION.
@@ -161,8 +170,6 @@ All three are Wabbajack lists, not Nexus collections.
 | The on-screen keyboard can't type capitals or symbols like `!` in the game, for example in a character's name | A bug in the original app: Shift never reached Skyrim | Update the app to a build from December 20, 2026 or later. The fix isn't confirmed on a Thor yet |
 | Anniversary Edition content downloads again | It was downloaded with mods on, then the app was uninstalled | See Anniversary Edition content |
 
-Play stops with a message when the list in use needs SKSE and doesn't have it.
-
 ### Reporting a problem
 
 1. Turn on WINE LOG and make the problem happen again.
@@ -180,6 +187,7 @@ Report ModJack problems to this fork, not to Plus-Cloud.
 | A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). The base profile loads its four plugins. Extended loads, but without SKSE, which is fixed in code and not tested yet. Longer play and saving aren't confirmed yet |
 | Capitals with the on-screen keyboard | Fixed in code, not tested yet |
 | Console tab | Not tested yet |
+| Installing SKSE from setup or the launcher | Not tested yet |
 | List details on the top screen | Not tested yet |
 | Nexus collections | Not tested yet |
 | Large lists, such as Tuxborn | Not tested yet |

@@ -285,7 +285,7 @@ object ModJack {
             _state.value = try {
                 val r = MjCheck.run(store, ::halted) { n, all, bytes -> say("CHECKING FILES", "$n of $all  ·  ${gb(bytes)} GB", n.toFloat() / all) }
                 when {
-                    LinkedList.lacksSkse(store, GameFolder.dir.value?.let(::File)) -> State(store.name, Phase.CHECKED, "THE SCRIPT EXTENDER IS MISSING", "The list needs SKSE. REPAIR puts it back, and downloads it only if it isn't in your downloads any more.", store = store)
+                    !ModManager.hasSkse() && LinkedList.lacksSkse(store, GameFolder.dir.value?.let(::File)) -> State(store.name, Phase.CHECKED, "THE SCRIPT EXTENDER IS MISSING", "The list needs SKSE. REPAIR puts it back, and downloads it only if it isn't in your downloads any more.", store = store)
                     r == null -> State(store.name, Phase.CHECKED, "CAN'T BE CHECKED", "Only lists installed by this app can be.")
                     r.ok -> State(store.name, Phase.CHECKED, "ALL ${r.checked} FILES ARE FINE", if (r.changed > 0) "${r.changed} settings files were changed since, which is normal." else "")
                     else -> State(store.name, Phase.CHECKED, "${r.bad.size} DAMAGED, ${r.missing} MISSING", "REPAIR puts them back. It may have to download some files again.", store = store, lines = r.bad)

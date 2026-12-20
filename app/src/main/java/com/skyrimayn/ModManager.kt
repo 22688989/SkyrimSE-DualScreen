@@ -738,6 +738,9 @@ object ModManager {
     private fun onItsWay(modId: Int) = modId in queuedMods() ||
         _downloads.value.any { it.state == DlState.DOWNLOADING && downloadModId(it) == modId }
 
+    /** The Script Extender is in the app's own mods, or in the player's Skyrim folder: lists without their own use it. */
+    fun hasSkse(): Boolean = gameDir()?.let { SkyrimEngine.skseInstalled(it.path) } == true
+
     fun getSkse() {
         if (apiKey() == null) return
         scope.launch {
@@ -1007,7 +1010,7 @@ object ModManager {
         checkListVersion(setup.source)
         _busy.value = Busy("PREPARING", setup.name)
         SaveGames.backup(appContext, game)
-        LinkedList.build(appContext.filesDir, setup, game) { i, n, mod -> _busy.value = Busy("PREPARING $i OF $n", mod, i.toFloat() / n) }
+        LinkedList.build(appContext.filesDir, setup, game, ModOverlay.skseFiles(appContext.filesDir, game)) { i, n, mod -> _busy.value = Busy("PREPARING $i OF $n", mod, i.toFloat() / n) }
         LinkedList.activate(appContext.filesDir, setup)
         GameFolder.modded()?.let { LoadOrder.load(appContext, it); LoadOrder.autoSort(it) }
         val gone = LinkedList.lastMissing

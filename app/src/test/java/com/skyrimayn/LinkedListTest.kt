@@ -88,6 +88,23 @@ class LinkedListTest {
         File(list, "Files Requiring Manual Install").deleteRecursively(); w(File(list, "mods/High/Root/skse64_loader.exe"), "skse"); assertFalse(LinkedList.lacksSkse(list, game))
         File(list, "mods/High/Root/skse64_loader.exe").delete(); File(list, "mods/Low/SKSE").deleteRecursively(); assertFalse(LinkedList.lacksSkse(list, game))
     }
+    @Test fun usesTheAppsScriptExtenderOnlyWithoutItsOwn() {
+        val own = File(tmp.root, "mirror"); w(File(own, "skse64_loader.exe"), "app"); w(File(own, "Data/Scripts/Form.pex"), "app script"); w(File(own, "Data/Scripts/ok.pex"), "app ok")
+        val skse = own.walkTopDown().filter { it.isFile }.associateBy { it.relativeTo(own).invariantSeparatorsPath }
+        assertEquals("skse", File(LinkedList.build(files, setup(), game, skse), "skse64_loader.exe").readText())   // the list's
+        File(list, "Stock Game/skse64_loader.exe").delete()
+        assertFalse(File(LinkedList.build(files, setup(), game), "skse64_loader.exe").exists())
+        assertFalse(LinkedList.isBuilt(files, setup(), game, skse))   // installed since: built again
+        val r = LinkedList.build(files, setup(), game, skse)
+        assertTrue(LinkedList.isBuilt(files, setup(), game, skse))
+        assertEquals("app", File(r, "skse64_loader.exe").readText()); assertEquals("app script", File(r, "Data/Scripts/Form.pex").readText())
+        assertEquals("ok", File(r, "Data/Scripts/ok.pex").readText()); assertEquals("high", File(r, "Data/Meshes").listFiles()!!.first { it.name.equals("a.nif", true) }.readText())   // the mods still win
+        assertFalse(link(File(r, "Data/Scripts")))
+        // One mod alone with scripts: its folder must not stand in for SKSE's.
+        File(list, "mods/High/Scripts/bad.pex.mohidden").delete()
+        val r2 = LinkedList.build(files, setup(), game, skse)
+        assertEquals("app script", File(r2, "Data/Scripts/Form.pex").readText()); assertEquals("ok", File(r2, "Data/Scripts/ok.pex").readText())
+    }
     @Test fun theEngineSeesTheGameAfterARebuild() {
         val m = LinkedList.INSTALLED
         val root = LinkedList.build(files, setup(), game)

@@ -9,6 +9,7 @@
 - The MODS tab shows the mods of the list in use, and MOD LISTS the installed lists.
 - Mods in a list or collection can be switched on or off.
 - The Script Extender is found in whatever folder a list keeps it for copying by hand, and a list without it says so and can be repaired.
+- **SKSE can be installed from setup or the launcher** (SCRIPT EXTENDER), in the version for Skyrim 1.7.104. Lists that don't bring their own use it.
 - Compatibility fixes from Jackify are applied to lists.
 - A Mod Organizer folder from a PC can be moved or copied in and played with its own profiles and load order.
 - Includes catmona's fixes: imported load orders are kept, .esl plugins stay with the masters, and helper DLLs aren't switched off; launching no longer looks through every mod file; a game that ends by itself closes with a message instead of a frozen screen; the pad's A and B answer Windows message boxes; and WINE LOG adds Wine's log to bug reports.

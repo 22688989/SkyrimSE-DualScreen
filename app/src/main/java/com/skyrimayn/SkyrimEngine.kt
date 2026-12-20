@@ -608,7 +608,7 @@ object SkyrimEngine {
         // A list is built around SKSE. Without it Skyrim starts with errors, and the save made then is no good.
         if (LinkedList.active(context.filesDir) != null) ModOverlay.activeDir()?.let(::skseProblem)?.let {
             Problems.record("SKSE problem", it)
-            throw java.io.IOException("$it Open the list under MODJACK and press REPAIR.")
+            throw java.io.IOException("$it Open the list under MODJACK and press REPAIR, or tap SCRIPT EXTENDER (SKSE) on the launcher.")
         }
         ModOverlay.activeDir()?.let(::skseProblem)?.let { ModManager.postNotice(it); Problems.record("SKSE problem", it) }
         ModOverlay.activeDir()?.takeIf { ModManager.engineFixesPart2Missing(File(it)) }?.let {

@@ -71,11 +71,12 @@ object LinkedList {
 
     /** The list has Script Extender plugins, but the Script Extender itself is nowhere: hardly any of it would work. */
     fun lacksSkse(source: File, game: File?): Boolean {
-        fun File.has(name: String) = listFiles()?.firstOrNull { it.name.equals(name, true) }
         val mods = File(source, "mods").listFiles().orEmpty().filter { it.isDirectory }
-        if (mods.none { m -> m.has("SKSE")?.has("Plugins")?.listFiles()?.any { it.name.endsWith(".dll", true) } == true }) return false
-        return (listOfNotNull(game, stockGame(source)) + gameFolderFiles(source) + mods.mapNotNull { it.has("Root") }).none { it.has(SKSE_LOADER) != null }
+        return mods.any { m -> m.has("SKSE")?.has("Plugins")?.listFiles()?.any { it.name.endsWith(".dll", true) } == true } && !hasSkse(source, game, mods)
     }
+    private fun File.has(name: String) = listFiles()?.firstOrNull { it.name.equals(name, true) }
+    private fun hasSkse(source: File, game: File?, mods: List<File>) =
+        (listOfNotNull(game, stockGame(source)) + gameFolderFiles(source) + mods.mapNotNull { it.has("Root") }).any { it.has(SKSE_LOADER) != null }
 
     /** The companion's own plugin: the app copies it in before every launch. */
     private const val COMPANION = "data/skse/plugins/skyrimayn.dll"
@@ -339,20 +340,21 @@ object LinkedList {
         private set
 
     /** Changes whenever a rebuild is needed for a reason we can see cheaply. */
-    private fun signature(s: Setup, game: File): String {
+    private fun signature(s: Setup, game: File, skse: Map<String, File>): String {
         val list = File(s.profileDir, "modlist.txt").readText().hashCode()
         val gameFiles = (game.list().orEmpty().toList() + File(game, "Data").list().orEmpty()).map { it.lowercase() }.sorted().hashCode()
-        return "$FORMAT|${s.source.path}|${s.profile}|${game.path}|$list|$gameFiles|${offFile(home(s.source.parentFile!!.parentFile!!)).let { if (it.isFile) it.readText().hashCode() else 0 }}"
+        return "$FORMAT|${s.source.path}|${s.profile}|${game.path}|$list|$gameFiles|${offFile(home(s.source.parentFile!!.parentFile!!)).let { if (it.isFile) it.readText().hashCode() else 0 }}|${skse.size}"
     }
 
-    fun isBuilt(filesDir: File, s: Setup, game: File): Boolean =
-        rootFor(filesDir, s, game).isDirectory && stamp(filesDir, s).let { it.isFile && it.readText() == signature(s, game) }
+    fun isBuilt(filesDir: File, s: Setup, game: File, skse: Map<String, File> = emptyMap()): Boolean =
+        rootFor(filesDir, s, game).isDirectory && stamp(filesDir, s).let { it.isFile && it.readText() == signature(s, game, skse) }
 
     /**
      * Builds (or rebuilds) the merged game folder and returns it. Nothing in [game] or in the list's folder is
      * changed, apart from making sure the app's own SkyrimAYN folder exists in [game]. [onMod] reports each mod folder as it is read.
+     * [skse]: the app's own Script Extender, by its path in the game folder, for a list that doesn't bring one.
      */
-    @Synchronized fun build(filesDir: File, s: Setup, game: File, onMod: (Int, Int, String) -> Unit = { _, _, _ -> }): File {
+    @Synchronized fun build(filesDir: File, s: Setup, game: File, skse: Map<String, File> = emptyMap(), onMod: (Int, Int, String) -> Unit = { _, _, _ -> }): File {
         if (!File(game, "SkyrimSE.exe").isFile) throw IOException("Skyrim folder not found: $game")
         // Must exist before it's linked, or the game would make its own inside the merged folder (see ModOverlay, #13).
         File(game, "SkyrimAYN").mkdirs()
@@ -374,6 +376,12 @@ object LinkedList {
         add(top, game, "", fromGame = true, skip = leftOut(s.source))
         stockGame(s.source)?.let { add(top, it, "") }
         gameFolderFiles(s.source).forEach { add(top, it, "") }
+        // Before the mods: a list may replace some of its scripts.
+        if (skse.isNotEmpty() && !hasSkse(s.source, game, names.mapNotNull { folders[it.lowercase()] })) for ((path, f) in skse) {
+            var at = top.also { it.mixed() }
+            for (part in path.split('/')) at = at.child(part).also { it.mixed() }
+            at.children.clear(); at.file = f
+        }
         val data = top.child("Data")
         names.forEachIndexed { i, n ->
             onMod(i + 1, names.size, n)
@@ -384,7 +392,7 @@ object LinkedList {
         data.child("SKSE").child("Plugins")
         write(top, root, "")
         File(s.profileDir, "plugins.txt").takeIf { it.isFile }?.copyTo(pluginsFile(filesDir, s), overwrite = true)
-        stamp(filesDir, s).writeText(signature(s, game))
+        stamp(filesDir, s).writeText(signature(s, game, skse))
         return root
     }
 
@@ -407,6 +415,8 @@ object LinkedList {
 
         fun child(name: String): Node = children.getOrPut(name.lowercase()) { name to Node() }.second
         fun from(dir: File) { only = if (++sources == 1) dir else null }
+        /** It also has files that come from nowhere else, so it can never be one link. */
+        fun mixed() { sources++; only = null }
     }
 
     /** Returns false if something below [dir] was left out, so no folder above it may be a single link. */

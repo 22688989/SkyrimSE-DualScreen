@@ -116,6 +116,20 @@ object ModOverlay {
         return spelling to owners
     }
 
+    /** The Script Extender installed in the app (its files in the mirror, by their path in the game folder); empty when there's none for this Skyrim. */
+    fun skseFiles(filesDir: File, game: File): Map<String, File> = runCatching {
+        val root = rootFor(filesDir, game)
+        val mods = File(game, "SkyrimAYN/mods.json").takeIf { it.isFile }?.let { JSONObject(it.readText()) }?.optJSONArray("mods") ?: return emptyMap()
+        val paths = Paths(root)
+        for (i in 0 until mods.length()) {
+            val files = mods.getJSONObject(i).optJSONArray("files")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
+            if (files.none { it.equals(ModManager.ROOT + LinkedList.SKSE_LOADER, true) }) continue
+            val found = files.map { rel -> (if (rel.startsWith(ModManager.ROOT)) rel.removePrefix(ModManager.ROOT) else "Data/$rel") to place(paths, rel) }.filter { (_, f) -> f.isFile && !isLink(f) }.toMap()
+            if (found.keys.any { it.equals("skse64_1_7_104.dll", true) }) return found
+        }
+        emptyMap()
+    }.getOrElse { Timber.w(it, "SkyrimAYN: the app's SKSE can't be read"); emptyMap() }
+
     private fun place(base: File, rel: String) = if (rel.startsWith(ModManager.ROOT)) File(base, rel.removePrefix(ModManager.ROOT)) else File(base, "Data/$rel")
     private fun place(paths: Paths, rel: String) = if (rel.startsWith(ModManager.ROOT)) paths[rel.removePrefix(ModManager.ROOT)] else paths["Data/$rel"]
 
@@ -335,7 +349,8 @@ object ModOverlay {
         val linked = LinkedList.active(filesDir)
         if (linked != null && LauncherSettings.get(LauncherSettings.mods) == "Enabled") {
             // Not caught: starting a linked list's saves without its mods would damage them, so Play stops and says why.
-            active = (if (LinkedList.isBuilt(filesDir, linked, game)) LinkedList.rootFor(filesDir, linked, game) else LinkedList.build(filesDir, linked, game)).path
+            val skse = skseFiles(filesDir, game)
+            active = (if (LinkedList.isBuilt(filesDir, linked, game, skse)) LinkedList.rootFor(filesDir, linked, game) else LinkedList.build(filesDir, linked, game, skse)).path
             Timber.i("SkyrimAYN: using linked list ${linked.name} (${linked.profile}) at $active")
             return
         }

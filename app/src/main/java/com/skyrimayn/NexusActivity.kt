@@ -138,10 +138,11 @@ private fun NexusRoot(onClose: () -> Unit, registerBack: ((() -> Unit)?) -> Unit
         // Setup: as soon as there's a Nexus account, fetch SKSE; close when it's in the game folder.
         var asked by remember { mutableStateOf(false) }
         LaunchedEffect(account) {
-            if (account != null && !asked && skseIfInstalled().isEmpty()) { asked = true; ModManager.getSkse() }
+            if (account != null && !asked && !ModManager.hasSkse()) { asked = true; ModManager.getSkse() }
         }
         LaunchedEffect(Unit) {
-            while (skseIfInstalled().isEmpty()) delay(1000)
+            // Its own place, not the list in use: that one only gets it when it's prepared again.
+            while (!ModManager.hasSkse()) delay(1000)
             onClose()
         }
     }

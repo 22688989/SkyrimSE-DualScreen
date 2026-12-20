@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
         ModManager.init(this)
         ModJack.init(this)
         askForNotifications()
+        skseAsked = getSharedPreferences("modjack", MODE_PRIVATE).getBoolean("skse_asked", false)
         hasFileAccess = Environment.isExternalStorageManager()
         BottomScreenHost.init(application)
         hideSystemBars()
@@ -113,6 +114,10 @@ class MainActivity : ComponentActivity() {
                 // The folder can go away after setup: moved out of Downloads, or an SD card not mounted. Asked again
                 // (checked on every return to the app) instead of failing at Play.
                 val folderThere = remember(gameDir, resumes) { gameDir?.let { java.io.File(it, "SkyrimSE.exe").isFile } == true }
+                // Asked once, and only when it isn't there yet. Offline it waits for the next time.
+                val needsSkse by androidx.compose.runtime.produceState(false, folderThere, steam, resumes, skseAsked) {
+                    value = folderThere && !skseAsked && steam == SteamState.LOGGED_IN && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ModManager.load(); !ModManager.hasSkse() }
+                }
                 val setup = !hasFileAccess || !folderThere || (steam != SteamState.LOGGED_IN && steam != SteamState.OFFLINE)
                 // Downloading Skyrim from Steam instead of picking a folder: sign in first, then the download.
                 val downloadTo by SkyrimDownload.chosen.collectAsState()
@@ -123,6 +128,7 @@ class MainActivity : ComponentActivity() {
                     !folderThere && downloadTo != null -> DownloadStep(downloadTo!!)
                     !folderThere -> FolderStep(movedFrom = gameDir)
                     steam != SteamState.LOGGED_IN && steam != SteamState.OFFLINE -> SteamStep(steam)
+                    needsSkse && !launching -> SkseStep(onInstall = { NexusActivity.open(this@MainActivity, getSkse = true) }, onSkip = { skipSkse() })
                     else -> {
                         // Updating from 1.0.2 or older: installed mods move into the app's storage once (see ModOverlay).
                         val moving by ModOverlay.moving.collectAsState()
@@ -169,6 +175,9 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
     }
+
+    private var skseAsked by mutableStateOf(false)
+    private fun skipSkse() { skseAsked = true; getSharedPreferences("modjack", MODE_PRIVATE).edit().putBoolean("skse_asked", true).apply() }
 
     override fun onStart() { super.onStart(); Showcase.onTop.value = true }
     override fun onStop() { Showcase.onTop.value = false; super.onStop() }
@@ -420,10 +429,10 @@ private fun StepText(title: String, body: String) {
 
 // ---------------------------------------------------------------- first boot
 
-/** "STEP 2 OF 3  ·  YOUR GAME": where you are in first-time setup. */
+/** "STEP 2 OF 4  ·  YOUR GAME": where you are in first-time setup. */
 @Composable
 private fun StepLabel(n: Int, what: String) {
-    SkyText("STEP $n OF 3  ·  $what", 12.sp, Sky.Dim, 4.sp, modifier = Modifier.padding(bottom = 10.dp))
+    SkyText("STEP $n OF 4  ·  $what", 12.sp, Sky.Dim, 4.sp, modifier = Modifier.padding(bottom = 10.dp))
 }
 
 @Composable
@@ -562,6 +571,25 @@ internal fun DownloadPage(root: String, state: SkyrimDownload.State) = Backdrop 
             }
             else -> {}
         }
+    }
+}
+
+/** Optional: the Script Extender, which most mods and nearly all lists need. */
+@Composable
+internal fun SkseStep(onInstall: () -> Unit, onSkip: () -> Unit) = Backdrop {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        SkyrimLogo(compact = true)
+        Spacer(Modifier.height(32.dp))
+        StepLabel(4, "MODS (OPTIONAL)")
+        StepText(
+            "Install the Script Extender?",
+            "Most mods and nearly all mod lists need the Skyrim Script Extender (SKSE). The app gets the version for your Skyrim from Nexus Mods, " +
+                "where you need a free or Premium account. Playing without mods works without it, and you can install it later from the bottom screen.",
+        )
+        Spacer(Modifier.height(28.dp))
+        GoldButton("Install SKSE", onInstall, wide = true)
+        Spacer(Modifier.height(14.dp))
+        GoldButton("Not now", onSkip, autoFocus = false, wide = true)
     }
 }
 

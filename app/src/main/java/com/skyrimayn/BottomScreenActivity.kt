@@ -345,6 +345,12 @@ internal fun LauncherPage(gameRunning: Boolean, onBackToGame: () -> Unit, onMods
             SkyText("Skyrim starts without your mods' plugins. Your mods stay installed.", 11.sp, Sky.Faint, 0.5.sp, light = true,
                 modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
 
+        val busy by ModManager.busy.collectAsState()
+        val skse by androidx.compose.runtime.produceState<Boolean?>(null, mods, busy, gameDir) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ModManager.hasSkse() } }
+        EntryRow("SCRIPT EXTENDER (SKSE)", when (skse) { null -> "…"; true -> "INSTALLED"; else -> "INSTALL" }) { if (skse == false) NexusActivity.open(context, getSkse = true) }
+        SkyText(if (skse == true) "Most mods and nearly all mod lists need it. Lists that don't bring their own use this one." else "Most mods and nearly all mod lists need it. Gets the version for Skyrim 1.7.104 from Nexus Mods.",
+            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+
         SectionHeader("DISPLAY")
         Selector(LauncherSettings.resolution, values)
         Selector(LauncherSettings.upscaling, values)

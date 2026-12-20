@@ -323,6 +323,7 @@ internal fun ModJackList(store: File, inUse: String?, onPlay: () -> Unit, onDele
     if (lacking && about != null) {
         Note("The Script Extender (SKSE) this list needs isn't installed, so its mods can't work. REPAIR adds it from your downloads, or downloads it again.", 4)
         EntryRow("REPAIR", "ADDS ONLY WHAT'S MISSING") { ModJack.repair(context, store) }
+        if (!ModManager.hasSkse()) EntryRow("INSTALL SKSE INSTEAD", "FOR LISTS WITHOUT IT") { NexusActivity.open(context, getSkse = true) }
     }
     EntryRow(if (inUse != null) "CHANGE PROFILE" else "PLAY THIS LIST", inUse ?: "CHOOSE A PROFILE", onPlay)
     TopScreenRow()
