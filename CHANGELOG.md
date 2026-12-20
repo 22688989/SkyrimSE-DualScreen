@@ -2,7 +2,7 @@
 
 ## Fork: ModJack for Android
 
-- **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > MODJACK > GET A WABBAJACK LIST). Downloads can go to an SD card.
+- **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > MODJACK > GET A WABBAJACK LIST). Downloads can go to an SD card. The folder is `modjack_downloads`; one named `ModJack downloads` by an earlier build is renamed.
 - Lists can be searched and filtered, installed from a `.wabbajack` file or link, updated, checked and repaired.
 - **Nexus collections can be downloaded, installed, updated and played** (GET A NEXUS COLLECTION), with the author's installer choices, patches, conflict rules and load order.
 - The top screen shows the open list's picture, sizes, description, guide and mods, and a download's time left, speed, files and log.

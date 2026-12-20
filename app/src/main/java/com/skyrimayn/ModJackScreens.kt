@@ -82,10 +82,13 @@ internal fun StartAtTop(scroll: ScrollState, page: String, keep: Set<String>) {
 
 /** A storage to choose, with a diamond on the chosen one. */
 @Composable
-private fun PlaceRow(label: String, value: String, chosen: Boolean, onTap: () -> Unit) {
+private fun PlaceRow(label: String, value: String, chosen: Boolean, where: String, onTap: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onTap).padding(vertical = 10.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(24.dp)) { DiamondMark(chosen, if (chosen) Sky.Text else Sky.Dim) }
-        SkyText(label, 17.sp, if (chosen) Sky.Text else Sky.Body, 1.5.sp, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            SkyText(label, 17.sp, if (chosen) Sky.Text else Sky.Body, 1.5.sp)
+            SkyText(where, 12.sp, Sky.Dim, 0.5.sp, light = true, maxLines = 2)
+        }
         SkyText(value, 15.sp, Sky.Dim, 0.5.sp)
     }
 }
@@ -99,9 +102,9 @@ internal fun DownloadTo(downloads: Long, installed: Long, onStart: (File) -> Uni
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(GameFolder::pathFromTreeUri)?.let { chosen = File(it) } }
     val places = remember { ModJack.places(context) }
     SectionHeader("WHERE THE DOWNLOADS GO")
-    places.forEach { p -> PlaceRow(p.label, "${gb(p.free)} FREE", p.folder == chosen) { chosen = p.folder } }
+    places.forEach { p -> PlaceRow(p.label, "${gb(p.free)} FREE", p.folder == chosen, "Saves to the folder ${p.folder.name}" + if (p.label == "SD CARD") " on the card" else "") { chosen = p.folder } }
     val other = chosen?.takeIf { c -> places.none { it.folder == c } }
-    PlaceRow("ANOTHER FOLDER", other?.name ?: "CHOOSE", other != null) { picker.launch(null) }
+    PlaceRow("ANOTHER FOLDER", other?.name ?: "CHOOSE", other != null, other?.path ?: "You pick the folder") { picker.launch(null) }
     for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
     val to = chosen
     val free = places.firstOrNull { it.folder == to }?.free ?: to?.usableSpace ?: Long.MAX_VALUE
@@ -229,7 +232,7 @@ internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
     val found = files
     if (found != null) {
         EntryRow("‹ BACK") { files = null; problem = null }
-        Note(problem ?: if (found.isEmpty()) "Put the .wabbajack file in your Download folder, or in \"ModJack downloads\" on either storage." else "Choose a .wabbajack file:")
+        Note(problem ?: if (found.isEmpty()) "Put the .wabbajack file in your Download folder, or in \"${MjFolder.NAME}\" on either storage." else "Choose a .wabbajack file:")
         found.forEach { f -> EntryRow(f.name, gb(f.length())) {
             problem = "Reading ${f.name}…"
             scope.launch { runCatching { ModJack.read(f) }.onSuccess { (e, about) -> problem = null; report = about; checked = true; picked = e }.onFailure { problem = "${f.name}: ${it.message}" } }

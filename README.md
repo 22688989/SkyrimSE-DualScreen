@@ -71,15 +71,15 @@ After you've signed in to Steam once, you can also play offline. The app checks 
 
 ## ModJack for Android: Wabbajack lists and Nexus collections (this fork, experimental)
 
-ModJack for Android is this fork's way to download, install and play Wabbajack lists and Nexus collections on the device. It isn't Wabbajack or Jackify (both are PC programs) but reads the same `.wabbajack` files. Mod Organizer isn't run.
+ModJack for Android is this fork's way to download, install and play Wabbajack lists and Nexus collections on the device. It isn't Wabbajack or Jackify (both are PC programs) but reads the same `.wabbajack` files. Mod Organizer isn't run. File locations, known problems and test status are in the [ModJack reference](docs/modjack.md).
 
 1. Sign in to Nexus Mods (GET MODS). Nexus Premium downloads by itself. Without it, Nexus asks for a press of SLOW DOWNLOAD for every file.
 2. Mod Manager > MODJACK > GET A WABBAJACK LIST. The top screen shows the open list's picture, sizes, description, guide and mods (L1/R1 changes the page, up/down scrolls). The list must be made for Skyrim 1.7.104; the app checks. Your Skyrim folder must be unmodded and have the content the list needs, often the Anniversary Edition.
-3. Choose where the downloads go, then press START DOWNLOAD: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else.
+3. Choose where the downloads go, then press START DOWNLOAD: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. The first two use a folder named `modjack_downloads` at the top of that storage. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else.
 4. Wait. Progress is on the top screen (time left, speed, every file and a log), in MODJACK, in DOWNLOADS and in a notification. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
 5. PLAY THIS LIST, choose a profile, then Play, and start a new game.
 
-Once the list works, its folder in `ModJack downloads` can be deleted. Keeping it makes updates and repairs much quicker.
+Once the list works, its downloads in `modjack_downloads` can be deleted. Keeping it makes updates and repairs much quicker.
 
 **Finding a list:** GET A WABBAJACK LIST can search by name, author, tag or a mod it contains, show only featured lists or those that fit, and shows each list's guide, website, contents and files that can't be downloaded at the moment. FROM A FILE installs a `.wabbajack` file. `wabbajack://` links open in the app.
 

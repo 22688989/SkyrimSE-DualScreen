@@ -1,0 +1,148 @@
+# ModJack for Android reference
+
+ModJack is the part of this SkyrimSE-DualScreen fork that downloads, installs and plays Wabbajack lists and Nexus collections on the device. This page covers day-to-day use, where files are kept, and known behavior. The feature overview is in the README.
+
+Applies to Skyrim Special Edition 1.7.104 and the `modjack` branch, December 20, 2026.
+
+## Installing and updating the app
+
+| Situation | What to do | What happens to your files |
+|---|---|---|
+| First time, with the official app installed | Back up your saves, uninstall the official app, then install the fork's APK | Android refuses to install over the official app, because the signing key is different |
+| Every later build of the fork | Open the new APK and choose Update or Install | Lists, settings, saves and downloads stay |
+| Uninstalling the fork | Only if you have to. Back up your saves first | Installed lists and everything else in the app's storage are deleted |
+
+If Android refuses an update, note the exact message before uninstalling anything.
+
+The build is the right one when the Mod Manager has a MODJACK tab.
+
+## Where files are kept
+
+| What | Where | After uninstalling |
+|---|---|---|
+| Downloads, INTERNAL STORAGE | `/storage/emulated/0/modjack_downloads` | Stay |
+| Downloads, SD CARD | `/storage/<card ID>/modjack_downloads` | Stay |
+| Downloads, ANOTHER FOLDER | The folder you picked | Stay |
+| Installed lists and collections | The app's private storage. File managers can't show it | Deleted |
+| Your Skyrim copy | The folder you chose in setup | Stays, unless it is inside `Android/data/com.skyrim.ayn` |
+| Anniversary Edition content | Depends on how you downloaded it, see below | See below |
+| Problem reports | `Download/SkyrimSE-DualScreen-report-<date>.zip` | Stay |
+
+The download folder holds the original archives (.zip, .7z, .rar), not a playable mod folder.
+
+### The download folder
+
+INTERNAL STORAGE and SD CARD always use a folder named `modjack_downloads` at the top of that storage. The app picks it by itself, so that it can find the files again after a reinstall. The path is shown in small text under each choice. To decide yourself, use ANOTHER FOLDER.
+
+The name is lowercase and has no spaces, so scripts, links and Linux tools can use it without quoting. The first builds called it `ModJack downloads`. The app renames that folder when it starts, with everything in it, and nothing is downloaded again.
+
+An SD card needs the exFAT format for files over 4 GB. Installed mods always go to internal storage, because Skyrim loads thousands of small files too slowly from anywhere else.
+
+### Getting a list back after a reinstall
+
+1. Choose your Skyrim folder, and sign in to Steam and Nexus again.
+2. Mod Manager > MODJACK > GET A WABBAJACK LIST, and open the same list.
+3. Choose the same storage as before and press START DOWNLOAD.
+
+The app checks the files in the folder, downloads only what is missing, and installs the list again.
+
+## Anniversary Edition content
+
+Skyrim downloads this content into the game folder it is running from:
+
+| PLAY WITH MODS | Where the content goes | After uninstalling the app |
+|---|---|---|
+| Disabled | Your own Skyrim folder | Stays |
+| Enabled | The app's private storage | Deleted, so Skyrim downloads it again |
+
+To download it once and keep it:
+
+1. Set PLAY WITH MODS to Disabled.
+2. Start Skyrim and download the content from the Creations menu.
+3. Quit, and set PLAY WITH MODS back to Enabled.
+
+Don't download it while a list is in use. It adds content that the list wasn't built for.
+
+## Installing a list
+
+1. Mod Manager > MODJACK > GET A WABBAJACK LIST, or GET A NEXUS COLLECTION.
+2. Open a list. The top screen shows its picture, sizes, description, guide (when it is on GitHub) and mods. L1 and R1 change the page, up and down scroll.
+3. Choose where the downloads go. Nothing is downloaded yet.
+4. Press START DOWNLOAD.
+5. When it is ready, press PLAY THIS LIST and choose a profile, then press Play.
+6. Start a new game. Saves made without the list, or with another one, aren't safe to use.
+
+Lists are sorted smallest first. SHOW: FEATURED and SIZE: FITS hide some of them, so use SEARCH when one seems to be missing. If part of the gallery didn't load, the app says so and offers TRY AGAIN.
+
+### Wabbajack lists and Nexus collections
+
+| | Wabbajack list | Nexus collection |
+|---|---|---|
+| Result | The author's whole setup, rebuilt exactly | Each mod, installed with the author's choices, patches, conflict rules and load order |
+| Skyrim version | Must be made for 1.7.104 | Others can be tried, but may only partly work |
+| A file that can't be downloaded | The install can't finish | It can go on without it |
+| Optional mods | Mods the list has switched off can be added | Chosen before or after installing |
+| Not supported | PC tools in the list | Scripted (C#) installers and `SkyrimPrefs.ini` changes |
+
+### Progress
+
+While a list downloads, the top screen shows the time left, the speed, each file and a log with times. Progress is also in the MODJACK and DOWNLOADS tabs, on the title screen and in a notification, which needs Android's permission.
+
+PAUSE, a lost connection and a restart are all fine. CARRY ON continues where it stopped.
+
+### Download speed
+
+The app has no speed limit of its own. DOWNLOAD SPEED is the player's limit: each tap steps through No limit, 2, 5, 10 and 25 MB/s. If downloads are slow, check that it says No limit. When a limit is on, the progress says so.
+
+The speed shown is for the last 30 seconds. Five files download at once by default. The log lists the speed of every finished file.
+
+## Checking that the mods are on
+
+1. On the launcher, MOD MANAGER shows the name of the list in use, and PLAY WITH MODS says Enabled.
+2. In the game, with a save loaded, tap the gear on the bottom screen and scroll to PLUGINS LOADED BY THE GAME. This is the surest check, because the list comes from Skyrim itself. At the main menu it is still empty.
+
+In A Dragonborn's Fate, look for `unofficial skyrim special edition patch.esp` and `SkyUI_SE.esp`. The inventory is SkyUI's list with columns, and the pause menu has MOD CONFIGURATION under System after the cart ride. The intro can look almost normal.
+
+The MODS tab shows the mods of the list in use. MOD LISTS shows the installed lists.
+
+## Lists checked for 1.7.104
+
+Sizes are from Wabbajack's gallery, December 2026, and are the most a list needs.
+
+| List | Download | Installed |
+|---|---|---|
+| A Dragonborn's Fate | 5.2 GB | 9.5 GB |
+| Tuxborn Low Only | 140 GB | 219 GB |
+| Tuxborn | 179 GB | 299 GB |
+
+All three are Wabbajack lists, not Nexus collections.
+
+## Solving problems
+
+| Problem | Cause | What to do |
+|---|---|---|
+| "Game not installed" when pressing Play with a list | A bug in the first builds: rebuilding a list's folder removed the file that marks the game as installed | Update the app. Fixed on December 19, 2026 |
+| A list's mods are in LOAD ORDER but not in MODS | The first builds only showed mods installed one by one | Update the app |
+| Downloads start as soon as a storage is tapped | How the first builds worked | Update the app. START DOWNLOAD now starts them |
+| The downloaded mods can't be found | Installed mods are in private storage. The archives are in the download folder | Look for `modjack_downloads` at the top of each storage |
+| Anniversary Edition content downloads again | It was downloaded with mods on, then the app was uninstalled | See Anniversary Edition content |
+
+### Reporting a problem
+
+1. Turn on WINE LOG and make the problem happen again.
+2. Tap REPORT A PROBLEM. It saves a zip in the Download folder.
+3. Note what both screens showed and what you did just before.
+
+Report ModJack problems to this fork, not to Plus-Cloud.
+
+## Test status
+
+| Test on an AYN Thor Max | Result |
+|---|---|
+| Updating over an older build | Works (December 20, 2026) |
+| Skyrim without mods | Reaches the main menu (December 20, 2026) |
+| A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). Loaded plugins, longer play and saving aren't confirmed yet |
+| List details on the top screen | Not tested yet |
+| Nexus collections | Not tested yet |
+| Large lists, such as Tuxborn | Not tested yet |
+| Renaming `ModJack downloads` to `modjack_downloads` | Only in automated tests |

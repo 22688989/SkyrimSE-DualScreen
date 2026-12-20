@@ -193,4 +193,20 @@ open class MjInstallTest {
         f.appendText("x")
         assertEquals(XxHash64.of(f), MjHashes(cache).of(f))
     }
+    @Test fun theDownloadFolderIsRenamed() {
+        val root = tmp.newFolder("card"); val old = File(root, MjFolder.OLD); val new = File(root, MjFolder.NAME)
+        MjFolder.rename(root); assertFalse(new.exists()); assertEquals(new, MjFolder.of(root))
+        old.mkdirs(); File(old, "a.zip").writeText("a"); File(old, "b.zip.part").writeText("b")
+        val cache = File(root, "hashes"); MjHashes(cache).put(File(old, "a.zip"), 42)
+        assertEquals(old, MjFolder.of(root)); assertEquals("$old/a.zip", MjFolder.now("$old/a.zip"))
+        MjFolder.rename(root)
+        assertFalse(old.exists()); assertEquals(setOf("a.zip", "b.zip.part"), new.list()!!.toSet()); assertEquals(new, MjFolder.of(root))
+        assertEquals("$new", MjFolder.now("$old")); assertEquals("$new/a.zip", MjFolder.now("$old/a.zip")); assertEquals("/x/Other", MjFolder.now("/x/Other"))
+        assertEquals(42, MjHashes(cache).of(File(new, "a.zip")))   // not read again
+        // Both there: nothing is replaced, and what can't move stays.
+        old.mkdirs(); File(old, "a.zip").writeText("older"); File(old, "c.zip").writeText("c")
+        MjFolder.rename(root)
+        assertEquals("a", File(new, "a.zip").readText()); assertEquals("c", File(new, "c.zip").readText()); assertEquals(listOf("a.zip"), old.list()!!.toList())
+        assertEquals(new, MjFolder.of(root))
+    }
 }

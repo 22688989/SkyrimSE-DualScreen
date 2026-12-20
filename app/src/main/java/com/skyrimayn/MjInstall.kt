@@ -453,12 +453,35 @@ internal class MjInstaller(
 internal class MjHashes(private val file: File) {
     private val known = Properties().also { p -> if (file.isFile) runCatching { file.reader().use(p::load) } }
     private fun key(f: File) = "${f.path}|${f.length()}|${f.lastModified()}"
-    @Synchronized private fun get(f: File) = known.getProperty(key(f))
+    /** What's known about [f], also from before its folder was renamed (see [MjFolder]): reading tens of GB again takes long. */
+    private fun recall(f: File, more: String = "") = known.getProperty(key(f) + more) ?: known.getProperty(key(f).replace("/${MjFolder.NAME}/", "/${MjFolder.OLD}/") + more)
+    @Synchronized private fun get(f: File) = recall(f)
     @Synchronized fun put(f: File, hash: Long) { known.setProperty(key(f), XxHash64.text(hash)); file.parentFile?.mkdirs(); file.appendText(line(key(f), XxHash64.text(hash))) }
     private fun line(k: String, v: String) = java.io.StringWriter().also { w -> Properties().apply { setProperty(k, v) }.store(w, null) }.toString().lines().filter { it.isNotBlank() && !it.startsWith("#") }.joinToString("\n", postfix = "\n")
     fun of(f: File): Long = get(f)?.let(XxHash64::parse) ?: XxHash64.of(f).also { put(f, it) }
     @Synchronized private fun putMd5(f: File, v: String) { known.setProperty(key(f) + "|md5", v); file.parentFile?.mkdirs(); file.appendText(line(key(f) + "|md5", v)) }
-    private fun md5(f: File): String = synchronized(this) { known.getProperty(key(f) + "|md5") } ?: NxInstaller.md5(f).also { putMd5(f, it) }
+    private fun md5(f: File): String = synchronized(this) { recall(f, "|md5") } ?: NxInstaller.md5(f).also { putMd5(f, it) }
     fun matches(f: File, a: MjArchive) = f.isFile && (f.length() == a.size || a.md5 != null && a.size <= 0 && f.length() > 0) &&
         when { a.md5 == null -> of(f) == a.hash; a.md5.isEmpty() -> true; else -> md5(f) == a.md5 }
+}
+
+/** The downloads' own folder at the top of a storage. Lowercase and without spaces, so no script or link has to quote it. */
+internal object MjFolder {
+    const val NAME = "modjack_downloads"
+    /** Its name in the first builds. */
+    const val OLD = "ModJack downloads"
+
+    /** Gives an old folder in [root] the new name, with everything in it. Nothing is copied, replaced or lost. */
+    fun rename(root: File) {
+        val old = File(root, OLD)
+        if (!old.isDirectory) return
+        val new = File(root, NAME)
+        if (!new.exists() && old.renameTo(new)) return
+        // Both are there: what the new one doesn't have moves over. The old one goes only when it's empty.
+        if (new.isDirectory) { old.listFiles().orEmpty().forEach { f -> File(new, f.name).let { if (!it.exists()) f.renameTo(it) } }; old.delete() }
+    }
+    /** The folder for new downloads: the old one only if it couldn't be renamed. */
+    fun of(root: File) = File(root, OLD).takeIf { it.isDirectory && !File(root, NAME).isDirectory } ?: File(root, NAME)
+    /** Where a remembered [path] is now. */
+    fun now(path: String) = if ("/$OLD" !in path || File(path).exists()) path else path.replace("/$OLD", "/$NAME")
 }

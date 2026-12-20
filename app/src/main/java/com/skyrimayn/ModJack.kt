@@ -81,6 +81,7 @@ object ModJack {
     fun init(context: Context) {
         app = context.applicationContext
         ModManager.init(app)   // the Nexus account: without it every file would count as a free member's
+        if (_state.value == null) renameFolders()
         if (_state.value == null) job()?.let { _state.value = State(it.title, Phase.STOPPED, "PAUSED") }
     }
 
@@ -195,7 +196,7 @@ object ModJack {
     /** What's known about a list installed here. Null for one brought in from a folder. */
     class Installed(private val p: Properties) {
         private fun t(k: String) = p.getProperty(k).orEmpty()
-        val title = t("title"); val version = t("version"); val id = t("id"); val readme = t("readme"); val website = t("website"); val discord = t("discord"); val hash = t("hash"); val folder = File(t("folder"))
+        val title = t("title"); val version = t("version"); val id = t("id"); val readme = t("readme"); val website = t("website"); val discord = t("discord"); val hash = t("hash"); val folder = File(MjFolder.now(t("folder")))
         val author = t("author"); val image = t("image"); val description = t("description"); val downloads = t("downloads").toLongOrNull() ?: 0; val installed = t("installed").toLongOrNull() ?: 0
         internal fun properties() = Properties().also { it.putAll(p) }
         /** The Nexus collection's short name; null for Wabbajack lists. */
@@ -264,7 +265,7 @@ object ModJack {
         val p = about(store)?.properties() ?: return
         // Under the name it has here: a list that was renamed in the gallery is still the same one.
         if (working || job() != null) return
-        start(context, to.copy(title = p.getProperty("title")), File(p.getProperty("folder")), mapOf("optional" to p.getProperty("optional").orEmpty(), "off" to p.getProperty("off").orEmpty()))
+        start(context, to.copy(title = p.getProperty("title")), File(MjFolder.now(p.getProperty("folder"))), mapOf("optional" to p.getProperty("optional").orEmpty(), "off" to p.getProperty("off").orEmpty()))
     }
 
     /** Logs mods such as Crash Logger wrote, newest first. */
@@ -293,16 +294,19 @@ object ModJack {
     }
 
     /** Storage the downloads can go to: the Thor's own, and any card. */
-    fun places(context: Context): List<Place> = context.getExternalFilesDirs(null).filterNotNull().mapIndexed { i, d ->
-        val root = File(d.path.substringBefore("/Android/"))
-        Place(if (i == 0) "INTERNAL STORAGE" else "SD CARD", File(root, "ModJack downloads"), root.usableSpace)
+    fun places(context: Context): List<Place> {
+        if (_state.value == null) renameFolders()
+        return roots(context).mapIndexed { i, root -> Place(if (i == 0) "INTERNAL STORAGE" else "SD CARD", MjFolder.of(root), root.usableSpace) }
     }
+    private fun roots(context: Context) = context.getExternalFilesDirs(null).filterNotNull().map { File(it.path.substringBefore("/Android/")) }
+    /** Only while no job uses them. */
+    private fun renameFolders() { if (!working) runCatching { roots(app).forEach(MjFolder::rename) }.onFailure { Timber.w(it, "ModJack: download folder not renamed") } }
 
     // ---------------------------------------------------------------- the job
 
     private class Job(val about: Properties) {
         private fun t(k: String) = about.getProperty(k) ?: throw IOException("No $k")
-        val title = t("title"); val url = t("url"); val hash = t("hash"); val size = t("size").toLong(); val folder = File(t("folder"))
+        val title = t("title"); val url = MjFolder.now(t("url")); val hash = t("hash"); val size = t("size").toLong(); val folder = File(MjFolder.now(t("folder")))
         val name = title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim().trimStart('.').ifEmpty { "List" }
     }
     private fun job(): Job? = jobFile().takeIf { it.isFile }?.let { f -> runCatching { Job(Properties().apply { f.reader().use(::load) }) }.getOrNull() }
