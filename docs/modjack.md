@@ -27,8 +27,13 @@ The build is the right one when the Mod Manager has a MODJACK tab.
 | Your Skyrim copy | The folder you chose in setup | Stays, unless it is inside `Android/data/com.skyrim.ayn` |
 | Anniversary Edition content | Depends on how you downloaded it, see below | See below |
 | Problem reports | `Download/SkyrimSE-DualScreen-report-<date>.zip` | Stay |
+| Your Nexus API key | The app's private storage, encrypted with a key from Android's KeyStore | Deleted |
 
 The download folder holds the original archives (.zip, .7z, .rar), not a playable mod folder.
+
+### What the app sends
+
+The app talks to Steam, Nexus Mods, Wabbajack's servers, GitHub, the download sites a list names, and GameNative's servers for the game engine. It sends no usage data. GameNative's analytics, its game feedback dialog and its AI debug offer are switched off.
 
 ### The download folder
 

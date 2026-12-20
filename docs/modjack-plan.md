@@ -34,6 +34,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Keyboard | Capitals and symbols reach the game |
 | Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings |
 | catmona's fixes | Load order on import, `.esl` order, helper DLLs, faster launch, game-exit message, pad answers Windows dialogs, WINE LOG |
+| Security | Nexus key kept encrypted. GameNative's analytics, feedback dialog and AI debug offer off. The build stops if `gradle-wrapper.jar` isn't Gradle's own |
 
 ## Decisions
 
@@ -48,6 +49,8 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Download folder `modjack_downloads` | The owner's request: no spaces or capitals |
 | SKSE offered in setup and in the launcher | The owner's request: nearly all lists need it |
 | Console tab off by default | The owner's request: only there when switched on |
+| Plain HTTP stays allowed | Steam's cloud saves and GameNative's Steam code can use it. List files are checked against their hash, Nexus downloads use HTTPS |
+| The game engine's downloads aren't checked against a hash | GameNative publishes no hashes, and fixed ones would stop Skyrim from starting whenever GameNative updates a file. They come over HTTPS from GameNative |
 | Privacy rules in `AGENTS.md` | The owner's request: nothing about the owner in the public fork, its commits or its build logs |
 
 ## Problems found on the Thor
@@ -129,6 +132,7 @@ Fill in the result and date after each one.
 | 16 | List update | Only changed files download | |
 | 17 | Keizaal | Installs and starts | |
 | 18 | Tuxborn Low Only | Installs and starts | |
+| 19 | Nexus key encrypted | After updating, still signed in to Nexus, and a Nexus download works. After closing and opening the app, still signed in | |
 
 ## Known limits
 
@@ -144,6 +148,7 @@ Fill in the result and date after each one.
 - GitHub warns that Node.js 20 and `actions/setup-java@v4` are outdated. The build works, but the action versions will need an update.
 - Each private build uses about 20 of the account's included GitHub Actions minutes. Pushing to the private repository only when an APK is wanted would save them.
 - `modjack.md` gives the test status in short. This page has the full list.
+- No virus scan has been run: the sessions so far couldn't reach ClamAV's signature server or GitHub's artifact storage. ModJack adds no binary files. GameNative's closed libraries can't be inspected.
 
 ## Open questions for the owner
 

@@ -797,13 +797,14 @@ class MainViewModel @Inject constructor(
                     return@launch
                 }
 
-                val aiOfferRequested = maybeOfferAiDebugRun(context, appId, sessionLengthMs)
+                // SkyrimSE-DualScreen: GameNative's AI debug run and game feedback send to GameNative's servers, so neither is offered.
+                val aiOfferRequested = SKYRIM_AYN_GAMENATIVE_FEEDBACK && maybeOfferAiDebugRun(context, appId, sessionLengthMs)
                 if (aiOfferRequested) {
                     return@launch
                 }
 
                 var feedbackRequested = false
-                try {
+                if (SKYRIM_AYN_GAMENATIVE_FEEDBACK) try {
                     // Show feedback for all stores except custom games.
                     val feedbackGameSource = ContainerUtils.extractGameSourceFromContainerId(appId)
                     if (feedbackGameSource != GameSource.CUSTOM_GAME) {
@@ -1155,3 +1156,6 @@ class MainViewModel @Inject constructor(
     }
 
 }
+
+/** SkyrimSE-DualScreen: GameNative's feedback dialog and AI debug offer after a game stay off. */
+private const val SKYRIM_AYN_GAMENATIVE_FEEDBACK = false

@@ -17,6 +17,8 @@
 - **Optional CONSOLE tab while playing** (⚙ > CONSOLE TAB, off by default): one-tap buttons for common commands such as `tgm`, `tcl` and `coc qasmoke`, typing your own, and the ones you typed last.
 - The on-screen keyboard types capitals and symbols like ! into the game, so a character's name can have them.
 - Updates and problem reports use the GitHub project that built the app.
+- The Nexus API key is kept encrypted. One saved by an earlier build is encrypted the first time the app opens.
+- GameNative's game feedback dialog and AI debug offer no longer appear after a game. Both sent data to GameNative's servers.
 
 ## 1.1.0
 

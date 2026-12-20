@@ -660,7 +660,8 @@ object ModManager {
 
     fun loadAccount() {
         val p = appContext.getSharedPreferences(PREFS, 0)
-        val name = p.getString("user", null) ?: return
+        // Signed in only while the key itself can be read.
+        val name = p.getString("user", null)?.takeIf { apiKey() != null } ?: return
         _account.value = NexusApi.User(name, p.getBoolean("premium", false), null)
     }
 
@@ -1041,8 +1042,53 @@ object ModManager {
     // ---------------------------------------------------------------- Nexus "Mod Manager Download" (nxm://) links
 
     private const val PREFS = "skyrimayn_nexus"
-    fun apiKey(): String? = appContext.getSharedPreferences(PREFS, 0).getString("api_key", null)?.takeIf { it.isNotBlank() }
-    fun setApiKey(key: String?) = appContext.getSharedPreferences(PREFS, 0).edit().putString("api_key", key?.trim()).apply()
+    private val keyLock = Any()
+    @Volatile private var cachedKey: String? = null
+    @Volatile private var keyRead = false
+
+    /**
+     * The player's Nexus API key. It's kept encrypted with a key from Android's KeyStore, the same way the Steam sign-in is.
+     * Builds before December 2026 kept it in plain text: it's encrypted the first time it's read.
+     */
+    fun apiKey(): String? {
+        if (!keyRead) synchronized(keyLock) {
+            if (!keyRead) { cachedKey = readKey(); keyRead = true }
+        }
+        return cachedKey
+    }
+
+    fun setApiKey(key: String?) = synchronized(keyLock) {
+        val k = key?.trim()?.takeIf { it.isNotEmpty() }
+        appContext.getSharedPreferences(PREFS, 0).edit().remove("api_key").remove("api_key_sealed").commit()
+        // If the KeyStore fails, the key still works until the app is closed. Then the player signs in again.
+        if (k != null) sealKey(k)
+        cachedKey = k; keyRead = true
+    }
+
+    private fun readKey(): String? {
+        val prefs = appContext.getSharedPreferences(PREFS, 0)
+        val plain = prefs.getString("api_key", null)?.trim()?.takeIf { it.isNotEmpty() }
+        if (plain != null) {
+            // The plain copy goes only once the encrypted one is saved, so the key is never lost.
+            if (sealKey(plain)) prefs.edit().remove("api_key").commit()
+            return plain
+        }
+        val sealed = prefs.getString("api_key_sealed", null) ?: return null
+        return try {
+            String(app.gamenative.Crypto.decrypt(android.util.Base64.decode(sealed, android.util.Base64.NO_WRAP)), Charsets.UTF_8).takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            Timber.w(e, "SkyrimAYN: the saved Nexus key can't be read, so the player has to sign in again")
+            null
+        }
+    }
+
+    private fun sealKey(key: String): Boolean = try {
+        val sealed = android.util.Base64.encodeToString(app.gamenative.Crypto.encrypt(key.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
+        appContext.getSharedPreferences(PREFS, 0).edit().putString("api_key_sealed", sealed).commit()
+    } catch (e: Exception) {
+        Timber.w(e, "SkyrimAYN: the Nexus key can't be encrypted, so it isn't saved")
+        false
+    }
 
     /**
      * nxm://skyrimspecialedition/mods/{mod}/files/{file}?key=..&expires=.. -> download via the Nexus API.
