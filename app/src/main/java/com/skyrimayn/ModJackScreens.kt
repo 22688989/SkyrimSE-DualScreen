@@ -319,6 +319,11 @@ internal fun ModJackList(store: File, inUse: String?, onPlay: () -> Unit, onDele
     OnTop(remember(store, inUse, notes) { card(store.name, about, play = inUse != null, more = listOfNotNull(inUse?.let { "PROFILE" to it }), notes = notes.take(20)) })
     EntryRow("‹ BACK", onTap = onBack)
     SkyText("${store.name}  ${about?.version.orEmpty()}", 20.sp, Sky.Text, 1.sp, modifier = Modifier.padding(4.dp))
+    val lacking by androidx.compose.runtime.produceState(false, store) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { LinkedList.lacksSkse(store, GameFolder.dir.value?.let(::File)) }.getOrDefault(false) } }
+    if (lacking && about != null) {
+        Note("The Script Extender (SKSE) this list needs isn't installed, so its mods can't work. REPAIR adds it from your downloads, or downloads it again.", 4)
+        EntryRow("REPAIR", "ADDS ONLY WHAT'S MISSING") { ModJack.repair(context, store) }
+    }
     EntryRow(if (inUse != null) "CHANGE PROFILE" else "PLAY THIS LIST", inUse ?: "CHOOSE A PROFILE", onPlay)
     TopScreenRow()
     if (inUse != null) EntryRow("SWITCH MODS ON OR OFF") { switching = true }

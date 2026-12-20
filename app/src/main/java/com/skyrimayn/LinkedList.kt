@@ -31,7 +31,7 @@ object LinkedList {
     }
 
     /** Raised when the linked layout changes, so a folder built by an older version is rebuilt. */
-    private const val FORMAT = 2
+    private const val FORMAT = 3
 
     /**
      * Never taken from a list for the game's main folder: the game itself and its Steam DLL (the player's own copy is
@@ -39,8 +39,43 @@ object LinkedList {
      */
     internal val SKIP_ROOT = setOf("skyrimse.exe", "skyrimselauncher.exe", "steam_api64.dll", "dinput8.dll", "d3d11.dll", "dxgi.dll", "skyrimayn")
     /** Where Wabbajack puts files the player would copy next to SkyrimSE.exe (SKSE, for example), lowercased. */
-    internal const val GAME_FOLDER_FILES = "game folder files"
-    private fun gameFolderFiles(source: File) = source.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(GAME_FOLDER_FILES, true) }
+    private val GAME_FOLDER_FILES = setOf("game folder files", "files requiring manual install", "game root files", "root files", "root folder files")
+    internal const val SKSE_LOADER = "skse64_loader.exe"
+    /** Folders with something else in them. */
+    private val OTHER = setOf("mods", "profiles", "overwrite", "downloads")
+
+    /**
+     * Which folders of a list hold files for next to SkyrimSE.exe, out of all its [paths] (lowercased, with "/"). Authors
+     * name them as they like ("Files Requiring Manual Install"), so the Script Extender's loader tells. [stock]: the
+     * list's own game folder, which is used as a whole.
+     */
+    internal fun gameFolders(paths: Sequence<String>, stock: String?): Set<String> {
+        val named = HashSet<String>(); val loader = HashSet<String>()
+        for (p in paths) {
+            val top = p.substringBefore('/', "")
+            if (top.isEmpty() || top in OTHER || stock != null && p.startsWith("$stock/")) continue
+            if (top in GAME_FOLDER_FILES) named += top
+            if (p.endsWith("/$SKSE_LOADER") && p.count { it == '/' } <= 3) loader += p.substringBeforeLast('/')
+        }
+        // "Game Folder Files/Skyrim Root/skse64_loader.exe": the inner folder is the one to copy from.
+        return loader + named.filter { n -> loader.none { it.startsWith("$n/") } }
+    }
+    private fun gameFolderFiles(source: File): List<File> {
+        val stock = stockGame(source)
+        val tops = source.listFiles().orEmpty().filter { it.isDirectory && it.name.lowercase() !in OTHER }
+        val byPath = HashMap<String, File>()
+        fun path(f: File) = f.relativeTo(source).invariantSeparatorsPath.lowercase().also { byPath[it] = f }
+        val files = tops.asSequence().flatMap { t -> t.walkTopDown().maxDepth(3).onEnter { it != stock }.filter { it.isFile } }.map { f -> generateSequence(f.parentFile) { it.parentFile }.takeWhile { it != source }.forEach(::path); path(f) }.toList()
+        return gameFolders(files.asSequence(), null).mapNotNull { byPath[it] }
+    }
+
+    /** The list has Script Extender plugins, but the Script Extender itself is nowhere: hardly any of it would work. */
+    fun lacksSkse(source: File, game: File?): Boolean {
+        fun File.has(name: String) = listFiles()?.firstOrNull { it.name.equals(name, true) }
+        val mods = File(source, "mods").listFiles().orEmpty().filter { it.isDirectory }
+        if (mods.none { m -> m.has("SKSE")?.has("Plugins")?.listFiles()?.any { it.name.endsWith(".dll", true) } == true }) return false
+        return (listOfNotNull(game, stockGame(source)) + gameFolderFiles(source) + mods.mapNotNull { it.has("Root") }).none { it.has(SKSE_LOADER) != null }
+    }
 
     /** The companion's own plugin: the app copies it in before every launch. */
     private const val COMPANION = "data/skse/plugins/skyrimayn.dll"
@@ -196,7 +231,7 @@ object LinkedList {
         }
         here.forEach { plan(it) }
         File(source, "overwrite").takeIf { it.isDirectory }?.let { plan(it) }
-        gameFolderFiles(source)?.let { plan(it) }
+        gameFolderFiles(source).forEach { plan(it) }
         val stock = stockGame(source)
         // The stock game's big archives are normally the player's own, byte for byte: don't store them twice.
         val ownArchives = File(game, "Data").listFiles().orEmpty().filter { it.name.endsWith(".bsa", true) }.associate { "data/${it.name.lowercase()}" to it.length() }
@@ -338,7 +373,7 @@ object LinkedList {
         val top = Node()
         add(top, game, "", fromGame = true, skip = leftOut(s.source))
         stockGame(s.source)?.let { add(top, it, "") }
-        gameFolderFiles(s.source)?.let { add(top, it, "") }
+        gameFolderFiles(s.source).forEach { add(top, it, "") }
         val data = top.child("Data")
         names.forEachIndexed { i, n ->
             onMod(i + 1, names.size, n)

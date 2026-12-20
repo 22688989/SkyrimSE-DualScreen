@@ -70,6 +70,24 @@ class LinkedListTest {
         assertEquals(before, snapshot(game) + snapshot(list))
     }
 
+    @Test fun findsTheFoldersForTheGameFolder() {
+        fun f(vararg p: String) = LinkedList.gameFolders(p.asSequence(), "stock game")
+        assertEquals(setOf("files requiring manual install"), f("files requiring manual install/skse64_loader.exe", "tools/xedit/x.exe"))
+        assertEquals(setOf("game folder files/skyrim root"), f("game folder files/skyrim root/skse64_loader.exe", "game folder files/readme.txt"))
+        assertEquals(setOf("copy me"), f("copy me/skse64_loader.exe", "stock game/skse64_loader.exe", "mods/skse/root/skse64_loader.exe", "downloads/skse64_loader.exe", "skse64_loader.exe"))
+        assertEquals(setOf("game folder files"), f("game folder files/d3dx9_42.dll"))
+        assertEquals(emptySet<String>(), f("mods/a/b.esp", "modorganizer.ini"))
+    }
+    @Test fun usesTheScriptExtenderWhereverTheListKeepsIt() {
+        File(list, "Stock Game").deleteRecursively(); w(File(list, "mods/Low/SKSE/Plugins/x.dll"), "dll")
+        assertTrue(LinkedList.lacksSkse(list, game))
+        w(File(list, "Files Requiring Manual Install/SKSE64_Loader.exe"), "skse"); w(File(list, "Files Requiring Manual Install/Data/Scripts/a.pex"), "pex")
+        assertFalse(LinkedList.lacksSkse(list, game))
+        val r = LinkedList.build(files, setup(), game)
+        assertEquals("pex", File(r, "Data/Scripts/a.pex").readText()); assertTrue(r.list()!!.any { it.equals("skse64_loader.exe", true) })
+        File(list, "Files Requiring Manual Install").deleteRecursively(); w(File(list, "mods/High/Root/skse64_loader.exe"), "skse"); assertFalse(LinkedList.lacksSkse(list, game))
+        File(list, "mods/High/Root/skse64_loader.exe").delete(); File(list, "mods/Low/SKSE").deleteRecursively(); assertFalse(LinkedList.lacksSkse(list, game))
+    }
     @Test fun theEngineSeesTheGameAfterARebuild() {
         val m = LinkedList.INSTALLED
         val root = LinkedList.build(files, setup(), game)

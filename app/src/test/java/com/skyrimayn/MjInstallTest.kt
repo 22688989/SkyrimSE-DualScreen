@@ -79,6 +79,10 @@ open class MjInstallTest {
             dir("PatchedFromArchive", "mods\\First\\List.esp", new, "\"ArchiveHashPath\":[${q(h(a))},\"old.bin\"],\"FromHash\":${q(h(old))},\"PatchID\":\"p1\""),
             dir("TransformedTexture", "mods\\First\\textures\\t.dds", texture, "\"ArchiveHashPath\":[${q(h(a))},\"tex\\\\t.dds\"],\"ImageState\":{\"Width\":32,\"Height\":32,\"Format\":\"BC3_UNORM\",\"MipLevels\":6,\"PerceptualHash\":\"AA==\"}"),
             from("mods\\Off\\off.txt", "unused".toByteArray(), b, "readme.txt"),
+            // As in A Dragonborn's Fate: the player would copy this next to SkyrimSE.exe.
+            from("Files Requiring Manual Install\\Root\\skse64_loader.exe", "deep".toByteArray(), a, "in.zip", "deep\\x.txt"),
+            from("Files Requiring Manual Install\\Root\\skse64_1_7_104.dll", "mesh".toByteArray(), a, "data\\meshes\\A.nif"),
+            from("Files Requiring Manual Install\\readme.txt", "unused".toByteArray(), b, "readme.txt"),
             from("tools\\tool.exe", "tool".toByteArray(), b, "tool.exe"),
             from("Stock Game\\Data\\Own.bsa", "own archive".toByteArray(), "own archive".toByteArray()),
             from("Stock Game\\SkyrimSE.exe", "exe".toByteArray(), "exe".toByteArray()),
@@ -109,6 +113,7 @@ open class MjInstallTest {
         assertEquals(listOf("A.zip"), l.archives.values.map { it.name })
         assertEquals(listOf("Data/Own.bsa"), l.ownFiles.map { it.gamePath })
         assertTrue(l.files.none { it.to.startsWith("tools") || it.to.endsWith("off.txt") || it.to.endsWith("SkyrimSE.exe") })
+        assertEquals(setOf("Files Requiring Manual Install/Root/skse64_loader.exe", "Files Requiring Manual Install/Root/skse64_1_7_104.dll"), l.files.map { it.to.replace('\\', '/') }.filter { it.startsWith("Files") }.toSet())
         assertTrue(l.files.any { it.to.endsWith("half2") })   // an unused mod, but a merge is made from it
     }
 
@@ -137,6 +142,7 @@ open class MjInstallTest {
         assertEquals(listOf(store), LinkedList.stored(files))
         assertEquals(listOf("Deck"), LinkedList.profiles(store))
         val r = LinkedList.build(files, LinkedList.Setup(store, "Deck"), game)
+        assertEquals("mesh", File(r, "skse64_1_7_104.dll").readText()); assertFalse(File(r, "Root").exists())
         assertEquals("deep", File(r, "skse64_loader.exe").readText()); assertEquals("own archive", File(r, "Data/Own.bsa").readText())
         assertEquals(1, File(r, "Data").list()!!.count { it.equals("meshes", true) })
     }

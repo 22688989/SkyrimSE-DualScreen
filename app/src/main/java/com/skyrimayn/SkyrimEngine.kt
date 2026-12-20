@@ -605,6 +605,11 @@ object SkyrimEngine {
         // Mods off means their SKSE plugins too: a bad plugin must not be able to hang the "without mods" launch.
         val skse = ModOverlay.activeDir()?.let(::skseInstalled) == true
         c.setExecutablePath(if (skse) "skse64_loader.exe" else "SkyrimSE.exe")
+        // A list is built around SKSE. Without it Skyrim starts with errors, and the save made then is no good.
+        if (LinkedList.active(context.filesDir) != null) ModOverlay.activeDir()?.let(::skseProblem)?.let {
+            Problems.record("SKSE problem", it)
+            throw java.io.IOException("$it Open the list under MODJACK and press REPAIR.")
+        }
         ModOverlay.activeDir()?.let(::skseProblem)?.let { ModManager.postNotice(it); Problems.record("SKSE problem", it) }
         ModOverlay.activeDir()?.takeIf { ModManager.engineFixesPart2Missing(File(it)) }?.let {
             val m = "SSE Engine Fixes is missing its Part 2, so Skyrim will show an Engine Fixes error. Install Part 2 from the Engine Fixes page."

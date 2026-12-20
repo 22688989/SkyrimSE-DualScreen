@@ -65,11 +65,13 @@ internal class MjList(val file: File, /** Also the mods that every profile has s
             val allBsas = ArrayList<MjBsa>()
             val allMerges = ArrayList<MjMerge>()
             var atTop = false
+            val paths = HashSet<String>()
             parse(zip) { d -> d["To"]?.let { norm(it as String) }?.let { if (it.endsWith("/modorganizer.ini") && it.count { c -> c == '/' } == 1) base = it.substringBefore('/') + "/" else if (it == "modorganizer.ini") atTop = true } }
             if (atTop) base = ""
             parse(zip) { d ->
                 val to = inBase(d["To"] as? String ?: return@parse) ?: return@parse
                 val low = norm(to)
+                if (low.endsWith("/" + LinkedList.SKSE_LOADER)) paths += low else low.substringBefore('/', "").takeIf { it.isNotEmpty() }?.let { paths += "$it/" }
                 when (type(d)) {
                     "InlineFile", "RemappedInlineFile" -> {
                         if (low == "modorganizer.ini") stock = stockName(zip.text(d["SourceDataID"] as String), base)
@@ -85,11 +87,13 @@ internal class MjList(val file: File, /** Also the mods that every profile has s
             }
             if (profiles.isEmpty() || used.isEmpty()) throw IOException("This list isn't made with Mod Organizer, so it can't be played here")
             val stockLow = stock?.lowercase()
+            val gameFolders = LinkedList.gameFolders(paths.asSequence(), stockLow)
             fun needed(low: String): Boolean {
                 if (low.endsWith(".mohidden")) return false
                 if (stockLow != null && low.startsWith("$stockLow/")) return low.removePrefix("$stockLow/") !in LinkedList.SKIP_ROOT
+                if (gameFolders.any { low.startsWith("$it/") }) return true
                 return when (low.substringBefore('/')) {
-                    "modorganizer.ini", "profiles", "overwrite", LinkedList.GAME_FOLDER_FILES -> true
+                    "modorganizer.ini", "profiles", "overwrite" -> true
                     "mods" -> low.split('/', limit = 3).let { it.size == 3 && it[1] in used }
                     else -> false
                 }

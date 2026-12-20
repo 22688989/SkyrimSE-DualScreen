@@ -153,12 +153,15 @@ All three are Wabbajack lists, not Nexus collections.
 | Problem | Cause | What to do |
 |---|---|---|
 | "Game not installed" when pressing Play with a list | A bug in the first builds: rebuilding a list's folder removed the file that marks the game as installed | Update the app. Fixed on December 19, 2026 |
-| A Dragonborn's Fate has no SkyUI and only four plugins | Probably the base profile, which doesn't have it. Not confirmed yet | Open the list, CHANGE PROFILE, choose Extended, and start a new game |
+| A Dragonborn's Fate has no SkyUI and only four plugins | The base profile, which doesn't have it | Open the list, CHANGE PROFILE, choose Extended, and start a new game |
+| "SkyUI error code 1", or DynDOLOD says its DLL and scripts don't match | The Script Extender (SKSE) isn't running. A Dragonborn's Fate keeps it in a folder named `Files Requiring Manual Install`, which earlier builds skipped | Update the app, open the list and press REPAIR. Then start a new game |
 | A list's mods are in LOAD ORDER but not in MODS | The first builds only showed mods installed one by one | Update the app |
 | Downloads start as soon as a storage is tapped | How the first builds worked | Update the app. START DOWNLOAD now starts them |
 | The downloaded mods can't be found | Installed mods are in private storage. The archives are in the download folder | Look for `modjack_downloads` at the top of each storage |
 | The on-screen keyboard can't type capitals or symbols like `!` in the game, for example in a character's name | A bug in the original app: Shift never reached Skyrim | Update the app to a build from December 20, 2026 or later. The fix isn't confirmed on a Thor yet |
 | Anniversary Edition content downloads again | It was downloaded with mods on, then the app was uninstalled | See Anniversary Edition content |
+
+Play stops with a message when the list in use needs SKSE and doesn't have it.
 
 ### Reporting a problem
 
@@ -174,7 +177,7 @@ Report ModJack problems to this fork, not to Plus-Cloud.
 |---|---|
 | Updating over an older build | Works (December 20, 2026) |
 | Skyrim without mods | Reaches the main menu (December 20, 2026) |
-| A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). Four plugins and no SkyUI were loaded, probably the base profile. Extended, longer play and saving aren't confirmed yet |
+| A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). The base profile loads its four plugins. Extended loads, but without SKSE, which is fixed in code and not tested yet. Longer play and saving aren't confirmed yet |
 | Capitals with the on-screen keyboard | Fixed in code, not tested yet |
 | Console tab | Not tested yet |
 | List details on the top screen | Not tested yet |
