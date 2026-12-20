@@ -122,7 +122,8 @@ object NexusApi {
             val f = a.getJSONObject(i)
             ModFile(
                 f.optInt("fileId"), f.optString("name"), f.optString("version"), f.optString("category"), f.optInt("primary") == 1,
-                f.optString("sizeInBytes").toLongOrNull() ?: 0L, f.optString("uri"), f.optLong("date"),
+                f.optString("sizeInBytes").toLongOrNull() ?: 0L,
+                NexusNames.archive(f.optString("uri"), f.optString("name"), modId, f.optString("version"), f.optLong("date")), f.optLong("date"),
                 bbcodeToText(f.optString("description")),
             )
         }.sortedWith(compareBy({ categoryRank(it.category) }, { !it.primary }, { -it.date }))

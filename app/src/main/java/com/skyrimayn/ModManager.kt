@@ -156,6 +156,9 @@ object ModManager {
             o.keys().forEach { k -> owners[k] = o.getJSONArray(k).strings().toMutableList() }
         }.onFailure { Timber.w(it, "SkyrimAYN: mods.json unreadable") }
         for ((i, m) in mods.withIndex()) {
+            // The Script Extender saved under Nexus's storage id by an earlier build.
+            val skse = if (m.nexusId != SKSE_NEXUS_ID && NexusNames.isStored(m.archive)) NexusNames.skseVersion(m.files) else null
+            if (skse != null) { mods[i] = m.copy(name = NexusNames.SKSE, version = skse, nexusId = SKSE_NEXUS_ID, fileId = 0); continue }
             val (n, v, id) = parseNexusName(m.archive)
             if (m.name == m.archive.substringBeforeLast('.') && n != m.name) mods[i] = m.copy(name = n, version = m.version.ifBlank { v }, nexusId = id.takeIf { it > 0 } ?: m.nexusId)
         }
@@ -186,7 +189,7 @@ object ModManager {
         val active = _downloads.value.filter { it.state == DlState.DOWNLOADING }
         val onDisk = downloadsDir(game).listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }
             ?.sortedByDescending { it.lastModified() }
-            ?.map { Download(it.name, prettyName(it.name).first, it, it.length(), it.length(), DlState.READY) }
+            ?.map { Download(it.name, _mods.value.firstOrNull { m -> m.archive == it.name }?.name ?: prettyName(it.name).first, it, it.length(), it.length(), DlState.READY) }
             .orEmpty()
         val failed = _downloads.value.filter { it.state == DlState.FAILED }
         _downloads.value = active + failed + onDisk.filter { d -> active.none { it.id == d.id } }
@@ -287,6 +290,7 @@ object ModManager {
      * "SkyUI_5_2_SE-12604-5-2SE-1573000000.7z" and "Unofficial Skyrim Special Edition Patch 266 4.3.9c 2026-09-05T22-22Z lNkz9LChN.7z".
      */
     fun parseNexusName(file: String): Triple<String, String, Int> {
+        if (NexusNames.isStored(file)) return Triple(file, "", 0)   // its groups of digits aren't a mod id and version
         val base = file.substringBeforeLast('.')
         Regex("^(.+?) (\\d+) ([0-9][\\w.]*) \\d{4}-\\d{2}-\\d{2}T\\S+( \\S+)?$").find(base)?.let { m ->
             return Triple(m.groupValues[1].trim(), m.groupValues[3], m.groupValues[2].toIntOrNull() ?: 0)
@@ -316,7 +320,9 @@ object ModManager {
             lock.withLock {
                 val game = gameDir() ?: return@withLock
                 if (gameRunning()) { _notice.value = "Close Skyrim before installing mods"; return@withLock }
-                if (linkedListInUse()) { _notice.value = LINKED_NOTICE; return@withLock }
+                // The Script Extender is welcome all the same: a list that lacks it gets this one at the next Play.
+                val skseFile = nexusMeta[archive.name]?.modId == SKSE_NEXUS_ID || archive.name.startsWith("skse64_", true) || parseNexusName(archive.name).third == SKSE_NEXUS_ID
+                if (linkedListInUse() && !skseFile) { _notice.value = LINKED_NOTICE; return@withLock }
                 readIndex(game)
                 val (name, version) = prettyName(archive.name)
                 val id = slug(name, _mods.value.map { it.id }.toSet())
@@ -339,8 +345,7 @@ object ModManager {
                     // By the Nexus id in the file name too: an archive installed from a file, or reinstalled later, has no download record.
                     // And by its contents: a renamed archive (browser downloads, re-zips) would otherwise lose the loader
                     // and DLL to protectedRoot below and "install" with SKSE still not running.
-                    val isSkse = nexusMeta[archive.name]?.modId == SKSE_NEXUS_ID || archive.name.startsWith("skse64_", true) ||
-                        parseNexusName(archive.name).third == SKSE_NEXUS_ID || isSkseArchive(staging)
+                    val isSkse = skseFile || isSkseArchive(staging)
                     val files = mapArchive(staging, isSkse)
                     if (files.isEmpty()) throw IOException("The archive is empty")
                     deploy(game, id, name, version, archive.name, files, move = true)
@@ -542,13 +547,15 @@ object ModManager {
             if (++done % 25 == 0) _busy.value = Busy("INSTALLING", name, done.toFloat() / files.size)
         }
         val plugins = placed.filter { it.indexOf('/') < 0 && it.substringAfterLast('.').lowercase() in setOf("esp", "esm", "esl") }
-        val meta = nexusMeta[archive]
+        val meta = nexusMeta[archive] ?: NexusNames.skseVersion(placed)?.let { NexusMeta(SKSE_NEXUS_ID, NexusNames.SKSE, version.ifBlank { it }) }
         val nexusId = meta?.modId ?: parseNexusName(archive).third
         val mod = InstalledMod(id, meta?.name ?: name, meta?.version ?: version, archive, placed, plugins, size, System.currentTimeMillis(), nexusId, meta?.fileId ?: 0)
         writeIndex(game, _mods.value.filter { it.id != id } + mod)
-        LoadOrder.load(appContext, game.path)       // new plugins join the load order, enabled...
-        LoadOrder.autoSort(game.path)                // ...then everything is placed after its masters
-        LoadOrder.save(appContext)
+        if (!linkedListInUse()) {   // then the load order shown is the list's
+            LoadOrder.load(appContext, game.path)       // new plugins join the load order, enabled...
+            LoadOrder.autoSort(game.path)                // ...then everything is placed after its masters
+            LoadOrder.save(appContext)
+        }
         _notice.value = "${meta?.name ?: name} installed" + if (plugins.isNotEmpty()) " · ${plugins.size} plugin${if (plugins.size > 1) "s" else ""} enabled" else ""
         Timber.i("SkyrimAYN: installed $id (${placed.size} files, ${plugins.size} plugins)")
         offerSkseIfNeeded(game)
@@ -1065,7 +1072,7 @@ object ModManager {
                 }
                 val fileInfo = JSONObject(get("files/$fileId.json"))
                 // Keep the mod's real name and ids for the archive Nexus hands us.
-                val fname = fileInfo.optString("file_name")
+                val fname = fileInfo.optString("file_name").let { if (it.isBlank()) it else NexusNames.archive(it, fileInfo.optString("name"), modId.toInt(), fileInfo.optString("version"), fileInfo.optLong("uploaded_timestamp")) }
                 val meta = requestedByMod[modId.toInt()]?.copy(fileId = fileId.toInt())
                     ?: NexusMeta(modId.toInt(), fileInfo.optString("name").ifBlank { prettyName(fname).first }, fileInfo.optString("version"), fileId.toInt())
                 if (fname.isNotBlank()) nexusMeta[fname] = meta
@@ -1073,7 +1080,7 @@ object ModManager {
                 val links = JSONArray(get("files/$fileId/download_link.json" + if (params.isEmpty()) "" else "?" + params.joinToString("&")))
                 val link = links.getJSONObject(0).getString("URI")
                 _freeConfirm.value = null
-                download(link, null, null, null, null, fileName = fileInfo.optString("file_name").ifBlank { null })
+                download(link, null, null, null, null, fileName = fname.ifBlank { null })
                 pump()
             } catch (e: Exception) {
                 _notice.value = "Nexus download failed: ${e.message}"
