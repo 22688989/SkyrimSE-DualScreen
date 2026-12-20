@@ -25,6 +25,26 @@ Start with `git pull`: another agent or session may have pushed since.
 9. Keep other people's commits under their own names (catmona's fixes are cherry-picked).
 10. Don't merge to `main` or open a pull request to Plus-Cloud until the owner asks.
 
+## Privacy
+
+The public fork can be read by anyone, and so can its commits, issues and build logs. Deleting a file later doesn't remove it from the history.
+
+1. Nothing about the owner goes into the repositories: no name, email address, location, family, other accounts, device serial numbers or photos of their surroundings. In documents, the owner is "the owner", and the device is "an AYN Thor Max".
+2. Commit as the coding agent (for Claude, `Claude <noreply@anthropic.com>`), never under the owner's name or address. Check `git config user.name` and `git config user.email` before the first commit of a session.
+3. Report zips and photos from the owner stay out of the repositories. When a test needs a real log, copy only the lines that matter, and replace account names, Steam IDs, Nexus user names, IP addresses and file paths with a user name in them by made-up values.
+4. Nexus API keys, Steam sign-ins, tokens and passwords are never written to code, tests, documents, commit messages or build logs. Test data uses made-up values. The workflow never prints a secret or the whole environment.
+5. Before adding a screenshot, check it for user names, save names, notifications and account details.
+6. REPORT A PROBLEM opens the issue form of the repository the APK was built in (`REPO`, from `GITHUB_REPOSITORY`). For the owner's APK that is the private repository. Don't point it at the public fork.
+7. catmona's and Plus-Cloud's names and addresses in their own commits stay as they are (rule 9). They are theirs, not the owner's.
+8. Before every push, search what you are adding:
+
+   ```bash
+   git log -p origin/modjack..HEAD | grep '^+' | grep -i -n -E '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|ghp_|github_pat_|BEGIN .*PRIVATE KEY|api[_-]?key *[:=]|/home/[a-z]|/Users/[a-z]|[0-9]{3}[-. ][0-9]{3}[-. ][0-9]{4}'
+   ```
+
+   Each hit is either fixed or explained in your reply. `noreply@anthropic.com` and the test files' made-up addresses are fine.
+9. If something private was pushed anyway, stop and tell the owner what, where and since which commit. Don't rewrite history or force-push without their OK. A leaked key or token has to be replaced as well as removed, because copies may already exist.
+
 ## Build and test
 
 - `tools/modjack/test.sh` runs the mod code's tests in under a minute, without the Android SDK. Run it before every commit.

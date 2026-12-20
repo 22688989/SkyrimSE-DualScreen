@@ -48,6 +48,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Download folder `modjack_downloads` | The owner's request: no spaces or capitals |
 | SKSE offered in setup and in the launcher | The owner's request: nearly all lists need it |
 | Console tab off by default | The owner's request: only there when switched on |
+| Privacy rules in `AGENTS.md` | The owner's request: nothing about the owner in the public fork, its commits or its build logs |
 
 ## Problems found on the Thor
 
