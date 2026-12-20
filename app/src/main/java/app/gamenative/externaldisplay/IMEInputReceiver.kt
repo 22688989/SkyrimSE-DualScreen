@@ -7,8 +7,10 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import com.winlator.xserver.XKeycode
 import com.winlator.xserver.XServer
 import timber.log.Timber
+import java.util.concurrent.Executors
 
 /**
  * Invisible view that receives IME (soft keyboard) input from Android system keyboard
@@ -23,6 +25,9 @@ class IMEInputReceiver(
 ) : FrameLayout(context) {
 
     companion object {
+        private const val SHIFT_MS = 35L
+        /** One at a time, so letters and backspaces reach the game in the order they were typed. */
+        private val typing = Executors.newSingleThreadExecutor { r -> Thread(r, "ime-typing").apply { isDaemon = true } }
         private val SHIFTED_SYMBOLS = setOf(
             ')', '!', '@', '#', '$', '%', '^', '&', '*', '(',
             '_', '+', '{', '}', '|', ':', '"', '<', '>', '?', '~',
@@ -71,9 +76,11 @@ class IMEInputReceiver(
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 Timber.d("IMEInputReceiver: deleteSurroundingText called")
                 if (beforeLength > 0) {
-                    repeat(beforeLength) {
-                        xServer.injectKeyPress(com.winlator.xserver.XKeycode.KEY_BKSP, 0)
-                        xServer.injectKeyRelease(com.winlator.xserver.XKeycode.KEY_BKSP)
+                    typing.execute {
+                        repeat(beforeLength) {
+                            xServer.injectKeyPress(XKeycode.KEY_BKSP, 0)
+                            xServer.injectKeyRelease(XKeycode.KEY_BKSP)
+                        }
                     }
                     Timber.v("IMEInputReceiver: Sent backspace x$beforeLength")
                 }
@@ -82,8 +89,10 @@ class IMEInputReceiver(
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
                 if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DEL) {
-                    xServer.injectKeyPress(com.winlator.xserver.XKeycode.KEY_BKSP, 0)
-                    xServer.injectKeyRelease(com.winlator.xserver.XKeycode.KEY_BKSP)
+                    typing.execute {
+                        xServer.injectKeyPress(XKeycode.KEY_BKSP, 0)
+                        xServer.injectKeyRelease(XKeycode.KEY_BKSP)
+                    }
                     Timber.v("IMEInputReceiver: Sent backspace from sendKeyEvent")
                     return true
                 }
@@ -108,26 +117,18 @@ class IMEInputReceiver(
     private fun sendCharacterToGame(char: Char) {
         val keyDispatch = charToKeyDispatch(char)
         if (keyDispatch != null) {
-            val metaState = if (keyDispatch.requiresShift) KeyEvent.META_SHIFT_ON else 0
-            val downEvent = KeyEvent(
-                0L,
-                0L,
-                KeyEvent.ACTION_DOWN,
-                keyDispatch.keyCode,
-                0,
-                metaState,
-            )
-            xServer.keyboard.onKeyEvent(downEvent)
-
-            val upEvent = KeyEvent(
-                0L,
-                0L,
-                KeyEvent.ACTION_UP,
-                keyDispatch.keyCode,
-                0,
-                metaState,
-            )
-            xServer.keyboard.onKeyEvent(upEvent)
+            // Shift is a key of its own to the game: Keyboard.onKeyEvent ignores an event's meta state. It's held a moment
+            // on both sides of the letter, or a game that looks at the keys once a frame would miss it.
+            typing.execute {
+                if (keyDispatch.requiresShift) { xServer.injectKeyPress(XKeycode.KEY_SHIFT_L); Thread.sleep(SHIFT_MS) }
+                try {
+                    xServer.keyboard.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyDispatch.keyCode))
+                    if (keyDispatch.requiresShift) Thread.sleep(SHIFT_MS)
+                    xServer.keyboard.onKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyDispatch.keyCode))
+                } finally {
+                    if (keyDispatch.requiresShift) { Thread.sleep(SHIFT_MS); xServer.injectKeyRelease(XKeycode.KEY_SHIFT_L) }
+                }
+            }
 
             Timber.v(
                 "IMEInputReceiver: Sent char '$char' as keyCode ${keyDispatch.keyCode} (shift=${keyDispatch.requiresShift})",

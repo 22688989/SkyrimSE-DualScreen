@@ -125,6 +125,7 @@ All three are Wabbajack lists, not Nexus collections.
 | A list's mods are in LOAD ORDER but not in MODS | The first builds only showed mods installed one by one | Update the app |
 | Downloads start as soon as a storage is tapped | How the first builds worked | Update the app. START DOWNLOAD now starts them |
 | The downloaded mods can't be found | Installed mods are in private storage. The archives are in the download folder | Look for `modjack_downloads` at the top of each storage |
+| The on-screen keyboard can't type capitals or symbols like `!` in the game, for example in a character's name | A bug in the original app: Shift never reached Skyrim | Update the app to a build from December 20, 2026 or later. The fix isn't confirmed on a Thor yet |
 | Anniversary Edition content downloads again | It was downloaded with mods on, then the app was uninstalled | See Anniversary Edition content |
 
 ### Reporting a problem
@@ -142,6 +143,7 @@ Report ModJack problems to this fork, not to Plus-Cloud.
 | Updating over an older build | Works (December 20, 2026) |
 | Skyrim without mods | Reaches the main menu (December 20, 2026) |
 | A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). Loaded plugins, longer play and saving aren't confirmed yet |
+| Capitals with the on-screen keyboard | Fixed in code, not tested yet |
 | List details on the top screen | Not tested yet |
 | Nexus collections | Not tested yet |
 | Large lists, such as Tuxborn | Not tested yet |
