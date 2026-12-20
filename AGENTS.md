@@ -1,0 +1,81 @@
+# ModJack for Android
+
+A fork of [Plus-Cloud/SkyrimSE-DualScreen](https://github.com/Plus-Cloud/SkyrimSE-DualScreen): Skyrim SE on the AYN Thor's two screens. The fork adds **ModJack**, which downloads, installs and plays Wabbajack lists and Nexus collections on the device.
+
+These are the rules for any coding agent. Mistral Vibe reads this file itself, and Claude Code through `CLAUDE.md`, which only points here. Change the rules here only.
+
+Read these before changing anything:
+
+- `docs/modjack-plan.md`: where the project stands, decisions, what's next, test results. **Update it in the same commit as the work.**
+- `docs/modjack.md`: the reference for players. Update it when behavior changes.
+- `README.md` (ModJack section) and `CHANGELOG.md` ("Fork: ModJack for Android"): keep both current.
+
+Start with `git pull`: another agent or session may have pushed since.
+
+## Rules that don't change
+
+1. Work on the `modjack` branch, and push there even if the session starts on a branch of its own. Only `modjack` starts a build. The public fork `22688989/SkyrimSE-DualScreen` is the main copy. `22688989/SkyrimSE-DualScreen-private` holds the same commits and only builds the APK. Never commit to it alone.
+2. Never publish the APK: no release, no artifact on the public repository. It packs GameNative libraries marked "Proprietary, all rights reserved" (`THIRD_PARTY_NOTICES`). They were in the original app; the fork adds none.
+3. Never change `applicationId` (`com.skyrim.ayn`) or the signing key. Android would then need an uninstall, which deletes installed lists. Closed libraries also rely on the ID.
+4. The key is the repository secret `FORK_KEYSTORE`. Never print it, commit it or ask for it in a chat.
+5. Only Skyrim 1.7.104 and SKSE 2.3.1 (Nexus mod 30379). Never bundle SKSE or Skyrim files.
+6. The name is ModJack. Don't go back to DroidJack, which is Android spyware. "Wabbajack" and "Jackify" only mean the real programs.
+7. Files and folders the app makes in shared storage are lowercase without spaces, like `modjack_downloads`. Installed mods stay in the app's internal storage; downloads may go to an SD card.
+8. ModJack problems belong to this fork. Don't send them to Plus-Cloud.
+9. Keep other people's commits under their own names (catmona's fixes are cherry-picked).
+10. Don't merge to `main` or open a pull request to Plus-Cloud until the owner asks.
+
+## Build and test
+
+- `tools/modjack/test.sh` runs the mod code's tests in under a minute, without the Android SDK. Run it before every commit.
+- It can't compile the Compose screens, `ModManager`, `ModOverlay` or `SkyrimEngine`. Only the GitHub build does, so a change isn't done until that has passed.
+- Pushing `modjack` starts `.github/workflows/build-apk.yml`. The public run compiles and runs the tests. The private run compiles and offers the APK as the artifact `SkyrimSE-DualScreen-ModJack`, about 20 minutes later.
+- Push the same commit to both:
+
+  ```bash
+  for r in SkyrimSE-DualScreen SkyrimSE-DualScreen-private; do git push https://github.com/22688989/$r HEAD:refs/heads/modjack; done
+  ```
+
+- A commit that only changes documents or `tools/` gets `[skip ci]` in its message: no build is needed.
+- `tools/modjack/watch-build.sh [owner/repo]` waits for the build of the current commit and shows errors. The private run must print the same fingerprint for `APK` and `key`, starting with `cc2033636ba6`.
+- Private machines have 2 CPUs and 8 GB. The build compiles first and packs afterwards for that reason. Don't merge the two steps or lower Kotlin's 6 GB.
+- If a build stops before compiling because a plugin or dependency couldn't be downloaded, rerun it before looking for a cause in the code.
+- Name new test classes in the workflow's `--tests` list, or they don't run.
+
+## Code map (`app/src/main/java/com/skyrimayn`)
+
+| File | Job |
+|---|---|
+| `ModJack.kt` | The install job from start to finish, pause and resume, checks, repair, updates |
+| `ModJackScreens.kt`, `NxScreens.kt` | Bottom-screen pages for lists and collections |
+| `ModJackService.kt` | Keeps the job alive, notification |
+| `MjGallery.kt`, `MjFormats.kt` | Wabbajack's gallery, hashes, JSON and patch formats |
+| `MjDownload.kt`, `MjInstall.kt`, `MjUpdate.kt` | Downloading, installing, and what changed since |
+| `NxCollection.kt` | Nexus collections |
+| `LinkedList.kt` | Builds a list's game folder from links, finds SKSE, reads profiles |
+| `ListFixes.kt` | Jackify's compatibility fixes |
+| `ModOverlay.kt`, `ModManager.kt` | The original mod manager and its folder; also hands SKSE to lists |
+| `NexusApi.kt`, `NexusNames.kt`, `NexusActivity.kt` | Nexus API, archive names, top-screen browser |
+| `Showcase.kt` | Top screen: list details, progress, log |
+| `SkyrimConsole.kt` | Optional CONSOLE tab |
+| `SkyrimEngine.kt` | Starting the game, SKSE checks |
+
+## Traps already hit
+
+- The engine only starts a game folder that contains `.download_complete`. Rebuilding a list's folder removes it; `LinkedList.markInstalled` puts it back.
+- A list can keep SKSE in any folder (A Dragonborn's Fate: `Files Requiring Manual Install`). Find it by `skse64_loader.exe`, not by folder name.
+- Nexus can return a storage ID such as `7d/ee/b7/7deeb793-...` instead of a file name. Go through `NexusNames.archive`.
+- No `break` or `continue` inside `?.let { }` or other lambdas, and spell out generic types in longer expressions. Both have stopped or could stop the GitHub build while local tests passed.
+- The game plugin `SkyrimAYN.dll` is prebuilt. It reports at most 36 plugins and can't say whether the console is open.
+- The workflow checks out no submodules: one points to a deleted repository and none is needed.
+
+## How to work with the owner
+
+- They test on an AYN Thor Max and send photos and report zips. You can't run the app, so say what was run, what was only tested in code, and what wasn't tested at all.
+- Read the code or the report before naming a cause. Say when something is inferred.
+- Find a failing step's actual log before changing the build.
+- Every APK message has the link, what to test, and "install over the old app, don't uninstall".
+- Build what was asked and nothing more. When several solutions fit, lay them out and let the owner choose. Point out other problems without changing them.
+- Reply briefly and plainly, with complete commands and files to copy, not fragments.
+- Text in the app and docs is plain and short, without em or en dashes.
+- Documentation is also delivered as a Word file: `python3 tools/modjack/word.py docs/modjack.md out.docx` (needs pandoc and `pip install python-docx`).

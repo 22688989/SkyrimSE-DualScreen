@@ -1,6 +1,6 @@
 # ModJack project plan
 
-Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [CLAUDE.md](../CLAUDE.md).
+Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md).
 
 Last updated December 20, 2026, at commit `56dd63b`, the latest app build.
 
@@ -101,7 +101,7 @@ Only when the owner decides to:
 
 1. Search their issues and pull requests for Wabbajack and Mod Organizer, then open an issue that describes the idea. They have no written rule about AI, and nearly all of their own commits credit Claude as co-author.
 2. Ask in what size they want it. The whole change is over 7,000 lines. The keyboard fix and catmona's fixes are useful to them on their own.
-3. On a separate branch, take out the fork-only parts: `.github/workflows/build-apk.yml`, `tools/modjack`, `CLAUDE.md`, this page, the "Building it" paragraph in the README and the `REPO` setting in `app/build.gradle.kts` unless they want it.
+3. On a separate branch, take out the fork-only parts: `.github/workflows/build-apk.yml`, `tools/modjack`, `AGENTS.md`, `CLAUDE.md`, this page, the "Building it" paragraph in the README and the `REPO` setting in `app/build.gradle.kts` unless they want it.
 4. Keep catmona's commits under her name, or leave them out if she has sent them herself.
 
 ## Tests on the Thor
