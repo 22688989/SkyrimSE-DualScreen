@@ -30,7 +30,7 @@ Nothing from Skyrim is included. The game files, the map and the icons all come 
 
 - An **AYN Thor**.
 - **Skyrim Special Edition** on your **Steam** account (version 1.7.104, the current Steam build).
-- Optional: a **Nexus Mods** account (free is fine) if you want mods.
+- Optional: a **Nexus Mods** account if you want mods. Free is fine for single mods. For Wabbajack lists and Nexus collections, Premium is recommended (see ModJack below).
 
 ## Install
 
@@ -73,9 +73,18 @@ After you've signed in to Steam once, you can also play offline. The app checks 
 
 ModJack for Android is this fork's way to download, install and play Wabbajack lists and Nexus collections on the device. It isn't Wabbajack or Jackify (both are PC programs) but reads the same `.wabbajack` files. Mod Organizer isn't run. File locations, known problems and test status are in the [ModJack reference](docs/modjack.md).
 
+**What matters most for a list to work on the Thor:**
+
+1. **Made for Skyrim 1.7.104.** The app only uses SKSE 2.3.1 and the Address Library for 1.7.104, and switches off SKSE plugins built for an older Skyrim. A list or collection made for 1.6.1170 may start with parts missing. GET A NEXUS COLLECTION and GET A WABBAJACK LIST show which version a list is for.
+2. **Nothing left to build on a PC.** The app runs no PC tools: no Pandora, Nemesis or FNIS, no BodySlide, ESLifier, DynDOLOD or xEdit. A collection whose author ships those tools' results ready-made can work. Immersive & Adult does, for Pandora and BodySlide. One that asks you to run them yourself, like the GTS add-on collections, won't work fully. Collections that go on top of another collection haven't been tried.
+3. **Nexus Premium.** Lists and collections have hundreds of files. Premium downloads them all by itself.
+4. **Space in internal storage.** Installed mods always go there, because Skyrim reads thousands of small files from anywhere else far too slowly. The downloads can go to an SD card.
+5. **TEXTURE SIZE for big lists.** 2K looks much the same on the Thor's screen and needs less memory and storage.
+6. **No lighting overhauls or Community Shaders, if you can choose.** They may stop Skyrim from starting.
+
 1. Sign in to Nexus Mods (GET MODS). Nexus Premium is recommended: with it, every file downloads by itself. Without it, Nexus asks for a press of SLOW DOWNLOAD for every file, which is hundreds of presses for most lists and collections.
 2. Mod Manager > MODJACK > GET A WABBAJACK LIST. The top screen shows the open list's picture, sizes, description, guide and mods (L1/R1 changes the page, up/down scrolls). The list must be made for Skyrim 1.7.104; the app checks. Your Skyrim folder must be unmodded and have the content the list needs, often the Anniversary Edition.
-3. Choose where the downloads go, then press START DOWNLOAD: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. The first two use a folder named `modjack_downloads` at the top of that storage. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else. TEXTURE SIZE (Full, 4K, 2K, 1K) makes larger textures smaller while the list installs.
+3. Choose where the downloads go, then press START DOWNLOAD: internal storage, an SD card (exFAT, for files over 4 GB) or another folder. The first two use a folder named `modjack_downloads` at the top of that storage. Installed mods always go to the app's internal storage, because Skyrim loads thousands of small files too slowly from anywhere else. TEXTURE SIZE (Full, 4K, 2K, 1K) makes larger textures smaller while the list installs. Choose it here, before START DOWNLOAD: it applies to that install, and changing it later means installing the list again (the downloads are kept). It's on Wabbajack lists only for now, not on Nexus collections.
 4. Wait. Progress is on the top screen (time left, speed, every file and a log), in MODJACK, in DOWNLOADS and in a notification. PAUSE, a lost connection or a restart are fine: CARRY ON continues. Don't play meanwhile; the job pauses while Skyrim runs.
 5. PLAY THIS LIST, choose a profile, then Play, and start a new game.
 
@@ -89,11 +98,19 @@ Mods the list ships switched off can be installed too (MODS THE LIST HAS OFF) an
 
 **Nexus collections:** GET A NEXUS COLLECTION searches Nexus, or opens a pasted link; "Add collection" on the website works too. The mods are installed the way the author had them: their installer choices, file lists, patches, conflict rules, load order and INI changes. Optional mods can be chosen before or later, and updates only touch what changed. SKSE and Address Library are always the ones for Skyrim 1.7.104, and SKSE plugins for an older Skyrim are switched off, so a collection made for another version may not work fully. Mods with a scripted (C#) installer, and SkyrimPrefs.ini changes, aren't supported; NOTES in the collection's page says when that matters.
 
+**SKSE in a list:** a list can keep SKSE in any folder for copying by hand. A Dragonborn's Fate keeps SKSE 2.3.1 for 1.7.104 in `__Files Requiring Manual Install`. The app finds it by `skse64_loader.exe`, whatever the folder is called, and puts it in place. A list without SKSE uses the one installed with SCRIPT EXTENDER.
+
 **From Jackify:** folders some mods can't make under Wine are made for them, mods Jackify marks as not working are left out, and SSE Display Tweaks gets the launcher's resolution.
 
 **Not included:** making lists (Wabbajack's compiler), lists for other games or other Skyrim versions, Mod Organizer and PC tools, buying or downloading Creations, and repairing the game's own files. Steam shortcuts, Proton prefixes and Windows components, which Jackify sets up, are this app's own job already.
 
-**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it. A public repository offers none either, since anyone could download it and some of the app's libraries may not be shared.
+**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it. A public repository offers none either, since anyone could download it and some of the app's libraries may not be shared. GameNative has been asked for permission.
+
+**Running a list well on the Thor:** the launcher's settings work for lists too. For heavy lists, try Resolution 480p or 360p with Upscaling (AMD FSR), Power › Balanced (40 FPS), Graphics › Thor and TEXTURE SIZE 2K. CPU translator is FEX by default, and Box64 is there to try if a list misbehaves. These haven't been measured with a large list yet.
+
+**Privacy and security:** the Nexus API key is kept encrypted with Android's keystore. The app sends no usage data: GameNative's analytics, its game feedback dialog and its AI debug offer are switched off. It only talks to Steam, Nexus Mods, Wabbajack's servers, GitHub, the download sites a list names, and GameNative's servers for the game engine. List files are checked against the list's hash, and Nexus downloads use HTTPS. The build stops if Gradle's wrapper isn't Gradle's own. A ClamAV scan on December 21, 2026 (about 3.6 million signatures) found nothing in the APK or the code. GameNative's closed libraries can't be looked into.
+
+**Status:** testing on an AYN Thor Max is under way. Updating over the old app works. Next are A Dragonborn's Fate with its Extended profile, then the Nexus collection Immersive & Adult. The full test list is in the [project plan](docs/modjack-plan.md).
 
 **A list installed on a PC:** use ADD FROM A FOLDER with its whole install folder (`ModOrganizer.ini`, `mods`, `profiles`, `overwrite`, and its own game folder if it has one). MOVE IT IN uses up that folder; COPY IT IN needs space for both.
 
@@ -103,7 +120,7 @@ The list keeps its own load order, `Skyrim.ini` and `SkyrimCustom.ini`. Graphics
 
 ## What's inside
 
-- **Windows runtime** from [GameNative](https://github.com/utkarshdalal/GameNative): Wine/Proton, FEX/Box64, DXVK and Turnip.
+- **Windows runtime** from [GameNative](https://github.com/utkarshdalal/GameNative): Wine/Proton, FEX/Box64, DXVK and Turnip. This fork is based on GameNative 1.4.0, with Proton 10.0 (arm64ec), FEX 2610, DXVK 2.6.1 with gplasync and the Turnip T30 driver. Newer GameNative parts (FEX 2611, newer Turnip drivers, DXVK 3.1) will be tried one at a time, each in its own build, once the current tests pass, and kept only if mods still work as before.
 - **Native Steam:** no Windows Steam runs, and saves sync with Steam Cloud.
 - **`SkyrimAYN.dll`:** shares live game state with the bottom screen ([source](native/)).
 - **Mod manager:** Nexus Mods API, FOMOD installers, requirements, safe uninstall with backups, automatic load order, and shareable mod lists.

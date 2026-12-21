@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 21, 2026, at commit `39c8adc`, the latest app build.
+Last updated December 21, 2026. The latest app build is commit `39c8adc`. The README's ModJack section was brought up to date the same day: what matters most for a list, SKSE in a list, settings for lists, privacy and security, status, and the GameNative parts.
 
 ## Goal
 
