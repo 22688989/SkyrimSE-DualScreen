@@ -155,8 +155,13 @@ object Link {
         demo = app.gamenative.BuildConfig.DEBUG && appContext.getSharedPreferences(PREFS, 0).getBoolean("demo", false)
         if (job?.isActive == true) return
         job = scope.launch {
+            var logged = ""
             while (isActive) {
-                _state.value = tick()
+                val now = tick()
+                _state.value = now
+                // For problem reports: each change in whether the game plugin answers, and whether it reports a player.
+                val seen = "${now.status} showing=${_showing.value} player=${_player.value != null}"
+                if (seen != logged) { logged = seen; timber.log.Timber.i("SkyrimAYN: link $seen (${now.message})") }
                 delay(33)
             }
         }
