@@ -15,7 +15,7 @@ Start with `git pull`: another agent or session may have pushed since.
 ## Rules that don't change
 
 1. Work on the `modjack` branch, and push there even if the session starts on a branch of its own. Only `modjack` starts a build. The public fork `22688989/SkyrimSE-DualScreen` is the main copy. `22688989/SkyrimSE-DualScreen-private` holds the same commits and only builds the APK. Never commit to it alone.
-2. Never publish the APK: no release, no artifact on the public repository. It packs GameNative libraries marked "Proprietary, all rights reserved" (`THIRD_PARTY_NOTICES`). They were in the original app; the fork adds none.
+2. Never publish the APK: no release, no artifact on the public repository. It packs GameNative libraries marked "Proprietary, all rights reserved" (`THIRD_PARTY_NOTICES`). They were in the original app; the fork adds none. GameNative's developers gave permission to share them on December 21, 2026 (see `docs/modjack-plan.md`, step 5), but publishing still waits for the owner's decision; this rule only changes when the owner says so.
 3. Never change `applicationId` (`com.skyrim.ayn`) or the signing key. Android would then need an uninstall, which deletes installed lists. Closed libraries also rely on the ID.
 4. The key is the repository secret `FORK_KEYSTORE`. Never print it, commit it or ask for it in a chat.
 5. Only Skyrim 1.7.104 and SKSE 2.3.1 (Nexus mod 30379). Never bundle SKSE or Skyrim files.

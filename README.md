@@ -105,7 +105,7 @@ Mods the list ships switched off can be installed too (MODS THE LIST HAS OFF) an
 
 **Not included:** making lists (Wabbajack's compiler), lists for other games or other Skyrim versions, Mod Organizer and PC tools, buying or downloading Creations, and repairing the game's own files. Steam shortcuts, Proton prefixes and Windows components, which Jackify sets up, are this app's own job already.
 
-**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it. A public repository offers none either, since anyone could download it and some of the app's libraries may not be shared. GameNative has been asked for permission.
+**Building it:** the `Build APK` workflow needs the repository secret `FORK_KEYSTORE`, a base64 debug keystore. Android only installs an update over an app signed with the same key, and uninstalling deletes your installed lists, so no APK is offered without it. A public repository offers none either, since anyone could download it. Some of the app's libraries are GameNative's closed ones. GameNative's developers gave permission to share them on December 21, 2026. A public APK comes when the fork is ready for it.
 
 **Running a list well on the Thor:** the launcher's settings work for lists too. For heavy lists, try Resolution 480p or 360p with Upscaling (AMD FSR), Power › Balanced (40 FPS), Graphics › Thor and TEXTURE SIZE 2K. CPU translator is FEX by default, and Box64 is there to try if a list misbehaves. These haven't been measured with a large list yet.
 
