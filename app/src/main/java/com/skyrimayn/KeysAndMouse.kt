@@ -9,7 +9,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -114,15 +116,34 @@ internal fun KeysIcon(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** The number keys above the letters, and the numpad, as the NUMBERS tab shows them. */
+private val numberRow = listOf(
+    Cap("1", XKeycode.KEY_1), Cap("2", XKeycode.KEY_2), Cap("3", XKeycode.KEY_3), Cap("4", XKeycode.KEY_4), Cap("5", XKeycode.KEY_5),
+    Cap("6", XKeycode.KEY_6), Cap("7", XKeycode.KEY_7), Cap("8", XKeycode.KEY_8), Cap("9", XKeycode.KEY_9), Cap("0", XKeycode.KEY_0),
+    Cap("-", XKeycode.KEY_MINUS), Cap("=", XKeycode.KEY_EQUAL),
+)
+private val numpad = listOf(
+    listOf(Cap("NUM LOCK", XKeycode.KEY_NUM_LOCK, 1.4f), Cap("NUM /", XKeycode.KEY_KP_DIVIDE), Cap("NUM *", XKeycode.KEY_KP_MULTIPLY), Cap("NUM -", XKeycode.KEY_KP_SUBTRACT)),
+    listOf(Cap("NUM 7", XKeycode.KEY_KP_7), Cap("NUM 8", XKeycode.KEY_KP_8), Cap("NUM 9", XKeycode.KEY_KP_9), Cap("NUM +", XKeycode.KEY_KP_ADD)),
+    listOf(Cap("NUM 4", XKeycode.KEY_KP_4), Cap("NUM 5", XKeycode.KEY_KP_5), Cap("NUM 6", XKeycode.KEY_KP_6), Cap("NUM ENTER", XKeycode.KEY_KP_ENTER, 1.4f)),
+    listOf(Cap("NUM 1", XKeycode.KEY_KP_1), Cap("NUM 2", XKeycode.KEY_KP_2), Cap("NUM 3", XKeycode.KEY_KP_3), Cap("NUM 0", XKeycode.KEY_KP_0), Cap("NUM .", XKeycode.KEY_KP_DEL)),
+)
+
+/** What the panel shows at once: everything when it fits, otherwise one tab at a time. */
+private enum class PadPage(val label: String) { ALL("KEYS AND MOUSE"), KEYS("KEYS"), MOUSE("MOUSE"), NUMBERS("NUMBERS") }
+
 /**
  * KEYBOARD AND MOUSE over the companion: keys a mod's window may ask for, a touchpad for the pointer, and the
- * mouse buttons. The game keeps running underneath. Everything held is let go when it closes.
+ * mouse buttons. The game keeps running underneath. Everything held is let go when it closes. It measures the
+ * space it gets: when the keys and a usable touchpad fit together they share one page, otherwise KEYS, MOUSE and
+ * NUMBERS are tabs of their own. Narrow screens get the F keys on two rows.
  */
 @Composable
 internal fun KeysAndMousePanel(onClose: () -> Unit) {
     val sticky = remember { StickyKeys<XKeycode>() }
     var shown by remember { mutableIntStateOf(0) }   // redraws the modifier keys after a change
     var ready by remember { mutableStateOf(KeysAndMouse.ready()) }
+    var chosen by remember { mutableStateOf<PadPage?>(null) }
     LaunchedEffect(Unit) { while (true) { ready = KeysAndMouse.ready(); delay(1000) } }
     DisposableEffect(Unit) {
         onDispose {
@@ -141,40 +162,81 @@ internal fun KeysAndMousePanel(onClose: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF070707)).clickable(enabled = false) {}) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SkyText("‹", 26.sp, Sky.Text, 0.sp, modifier = Modifier.clickable(onClick = onClose).padding(end = 12.dp))
-                SkyText("KEYBOARD AND MOUSE", 18.sp, Sky.Text, 3.sp, modifier = Modifier.weight(1f))
-                SkyText("DONE", 13.sp, Sky.Text, 3.sp, modifier = Modifier.clickable(onClick = onClose).padding(8.dp))
-            }
-            Rule()
-            if (!ready) SkyText("Works once the game is on the top screen.", 11.sp, Sky.Health, 0.5.sp, light = true, modifier = Modifier.padding(top = 4.dp))
-            KeyRow(functionRow) { ordinary(it) }
-            KeyRow(editRow) { ordinary(it) }
-            Row(Modifier.fillMaxWidth()) {
-                modifierKeys.forEach { c ->
-                    val state = shown.let { sticky.state(c.key) }
-                    KeyCap(c.label, Modifier.weight(c.weight), lit = state != StickyKeys.State.OFF, locked = state == StickyKeys.State.LOCKED, onDown = {}) {
-                        val wasOff = sticky.state(c.key) == StickyKeys.State.OFF
-                        val down = sticky.tap(c.key)
-                        if (down && wasOff) KeysAndMouse.keyDown(c.key)
-                        if (!down) KeysAndMouse.keyUp(c.key)
-                        shown++
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            val narrow = maxWidth < 420.dp
+            val keyRows = if (narrow) 5 else 4
+            // Header and tabs, the key rows, a touchpad of at least 150 dp, the mouse buttons and the note.
+            val together = maxHeight >= 70.dp + 38.dp * keyRows + 150.dp + 54.dp + 30.dp
+            val pages: List<PadPage> = if (together) listOf(PadPage.ALL, PadPage.NUMBERS) else listOf(PadPage.KEYS, PadPage.MOUSE, PadPage.NUMBERS)
+            val page = chosen?.takeIf { it in pages } ?: pages.first()
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SkyText("‹", 26.sp, Sky.Text, 0.sp, modifier = Modifier.clickable(onClick = onClose).padding(end = 10.dp))
+                    pages.forEach { pg ->
+                        val sel = pg == page
+                        SkyFitText(pg.label, if (sel) 14.sp else 12.sp, 8.sp, if (sel) Sky.Text else Sky.Dim, 1.5.sp,
+                            modifier = Modifier.weight(1f).clickable { chosen = pg }.padding(vertical = 8.dp, horizontal = 4.dp))
+                    }
+                    SkyText("DONE", 13.sp, Sky.Text, 2.sp, modifier = Modifier.clickable(onClick = onClose).padding(8.dp))
+                }
+                Rule()
+                if (!ready) SkyText("Works once the game is on the top screen.", 11.sp, Sky.Health, 0.5.sp, light = true, modifier = Modifier.padding(top = 4.dp))
+                val modifiers: @Composable ColumnScope.() -> Unit = {
+                    Row(Modifier.fillMaxWidth()) {
+                        modifierKeys.forEach { c ->
+                            val state = shown.let { sticky.state(c.key) }
+                            KeyCap(c.label, Modifier.weight(c.weight), lit = state != StickyKeys.State.OFF, locked = state == StickyKeys.State.LOCKED, onDown = {}) {
+                                val wasOff = sticky.state(c.key) == StickyKeys.State.OFF
+                                val down = sticky.tap(c.key)
+                                if (down && wasOff) KeysAndMouse.keyDown(c.key)
+                                if (!down) KeysAndMouse.keyUp(c.key)
+                                shown++
+                            }
+                        }
+                        KeyCap("TYPE", Modifier.weight(1.3f), onDown = {}) { type() }
                     }
                 }
-                KeyCap("TYPE", Modifier.weight(1.3f), onDown = {}) { type() }
+                val keys: @Composable ColumnScope.() -> Unit = {
+                    if (narrow) {
+                        KeyRow(functionRow.take(7)) { ordinary(it) }
+                        KeyRow(functionRow.drop(7)) { ordinary(it) }
+                    } else KeyRow(functionRow) { ordinary(it) }
+                    KeyRow(editRow) { ordinary(it) }
+                    modifiers()
+                    KeyRow(lastRow) { ordinary(it) }
+                }
+                val mouse: @Composable ColumnScope.() -> Unit = {
+                    Row(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
+                        Touchpad(Modifier.weight(1f).fillMaxHeight())
+                        ScrollStrip(Modifier.width(46.dp).fillMaxHeight().padding(start = 6.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MouseButton("LEFT CLICK", Pointer.Button.BUTTON_LEFT, Modifier.weight(1f))
+                        MouseButton("RIGHT CLICK", Pointer.Button.BUTTON_RIGHT, Modifier.weight(1f))
+                    }
+                }
+                when (page) {
+                    PadPage.ALL -> { keys(); mouse() }
+                    PadPage.KEYS -> { keys(); Box(Modifier.weight(1f)) }
+                    PadPage.MOUSE -> { modifiers(); mouse() }
+                    PadPage.NUMBERS -> {
+                        if (narrow) {
+                            KeyRow(numberRow.take(6)) { ordinary(it) }
+                            KeyRow(numberRow.drop(6)) { ordinary(it) }
+                        } else KeyRow(numberRow) { ordinary(it) }
+                        Box(Modifier.height(8.dp))
+                        numpad.forEach { row -> KeyRow(row) { ordinary(it) } }
+                        modifiers()
+                        Box(Modifier.weight(1f))
+                    }
+                }
+                val note = when (page) {
+                    PadPage.NUMBERS -> "NUM keys are the numpad, which some mods use. Turn NUM LOCK on if they type nothing."
+                    PadPage.KEYS -> "SHIFT, CTRL, ALT: one tap holds it for the next key, two taps keep it down, a third lets go. MOUSE has the touchpad."
+                    else -> "Drag on the pad to move the pointer, tap it to click. Hold LEFT CLICK while dragging to drag. SHIFT, CTRL, ALT: one tap holds it for the next key, two taps keep it down."
+                }
+                SkyText(note, 10.sp, Sky.Dim, 0.3.sp, light = true, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
             }
-            KeyRow(lastRow) { ordinary(it) }
-            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
-                Touchpad(Modifier.weight(1f).fillMaxHeight())
-                ScrollStrip(Modifier.width(46.dp).fillMaxHeight().padding(start = 6.dp))
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MouseButton("LEFT CLICK", Pointer.Button.BUTTON_LEFT, Modifier.weight(1f))
-                MouseButton("RIGHT CLICK", Pointer.Button.BUTTON_RIGHT, Modifier.weight(1f))
-            }
-            SkyText("Drag on the pad to move the pointer, tap it to click. Hold LEFT CLICK while dragging to drag. SHIFT, CTRL, ALT: one tap holds it for the next key, two taps keep it down, a third lets go.",
-                10.sp, Sky.Dim, 0.3.sp, light = true, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

@@ -32,7 +32,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | SKSE | Found in any folder of a list. Can also be installed from setup or the launcher, for lists without their own |
 | Console | Optional CONSOLE tab with common commands |
 | Keyboard | Capitals and symbols reach the game |
-| Keyboard and mouse | A keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE: keys, sticky Shift, Ctrl and Alt, typing, a touchpad, scrolling and both mouse buttons, sent through the engine's X server. For mod windows such as Community Shaders' menu or OAR's editor |
+| Keyboard and mouse | A keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE: keys, sticky Shift, Ctrl and Alt, typing, a touchpad, scrolling and both mouse buttons, sent through the engine's X server. For mod windows such as Community Shaders' menu or OAR's editor. It measures the space it gets: keys and touchpad on one tab when they fit, otherwise KEYS, MOUSE and NUMBERS tabs. The Thor's bottom screen is 3.92 inches, 1080 by 1240 pixels; the size Android gives the app there isn't known, so it isn't hard-coded |
 | Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings |
 | catmona's fixes | Load order on import, `.esl` order, helper DLLs, faster launch, game-exit message, pad answers Windows dialogs, WINE LOG |
 | Texture size | TEXTURE SIZE (Full, 4K, 2K, 1K) on a Wabbajack list's download page. Larger textures lose their largest sizes while they're written, also those that go into archives the list builds |
@@ -148,7 +148,7 @@ Fill in the result and date after each one.
 | 18 | Tuxborn Low Only | Installs and starts | |
 | 19 | Nexus key encrypted | After updating, still signed in to Nexus, and a Nexus download works. After closing and opening the app, still signed in | |
 | 20 | TEXTURE SIZE | 2K chosen before START DOWNLOAD. The log says textures over 2K are made smaller, CHECK reports all files fine, and the game shows no missing or purple textures | |
-| 21 | Keyboard and mouse | The keyboard button next to the gear opens the panel at the main menu and in game. The key a mod names (End for Community Shaders, for example) opens its window, the pointer moves on the touchpad, LEFT CLICK presses its buttons, Esc closes it | |
+| 21 | Keyboard and mouse | The keyboard button next to the gear opens the panel at the main menu and in game. The key a mod names (End for Community Shaders, for example) opens its window, the pointer moves on the touchpad, LEFT CLICK presses its buttons, Esc closes it. Note which tabs the panel shows on the Thor, and whether every key is readable | |
 
 ## Known limits
 

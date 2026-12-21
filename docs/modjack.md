@@ -165,6 +165,8 @@ The app presses the keys a player would, so it can't see whether the console rea
 
 Some mods open a window of their own that wants a keyboard and mouse, such as Community Shaders' menu or Open Animation Replacer's editor. The small keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE. It's there from the moment the game starts, before a save is loaded. The game keeps running underneath.
 
+The panel measures the bottom screen. When the keys and the touchpad fit together, they share the KEYS AND MOUSE tab. When they don't, KEYS and MOUSE are tabs of their own. NUMBERS always has the number keys and the numpad. On a narrow screen the F keys take two rows.
+
 | Part | What it does |
 |---|---|
 | Keys | Esc, F1 to F12, the console key, Tab, Insert, Home, Page Up, Delete, End, Page Down, Backspace, Space, Enter, numpad * and the arrows. A key is down for as long as your finger is on it |
@@ -173,6 +175,7 @@ Some mods open a window of their own that wants a keyboard and mouse, such as Co
 | TOUCHPAD | Drag to move the pointer, tap to click |
 | SCROLL | Drag up or down for the mouse wheel |
 | LEFT CLICK, RIGHT CLICK | Down while held. Hold LEFT CLICK and drag on the pad to drag |
+| NUMBERS | 1 to 0, minus and equals, and the numpad with NUM LOCK, NUM ENTER and the numpad signs. SHIFT, CTRL and ALT are there too |
 
 Which key opens a mod's window is in that mod's description. Community Shaders: End opens its menu, Esc skips building its shaders at the start, and numpad * switches all its effects on or off. A real keyboard and mouse connected to the Thor by USB or Bluetooth should work too; the engine passes them to the game, but that isn't tested on a Thor yet.
 
