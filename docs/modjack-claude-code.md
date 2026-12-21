@@ -48,7 +48,7 @@ Paste this into the first session. It only checks the setup and changes nothing.
 
 > Read AGENTS.md, docs/modjack-plan.md and docs/modjack.md on the modjack branch. Run tools/modjack/test.sh. Check that you can push to both 22688989/SkyrimSE-DualScreen and 22688989/SkyrimSE-DualScreen-private, without pushing anything. Then tell me in a few sentences where the project stands, what the next step is, and whether anything is missing. Don't change any code yet.
 
-The setup is right when Claude reports 83 passing tests, names commit `39c8adc` as the latest app build and gives the A Dragonborn's Fate test as the next step.
+The setup is right when Claude reports 88 passing tests, names commit `39c8adc` as the latest app build and gives the A Dragonborn's Fate test as the next step.
 
 ## Working from then on
 

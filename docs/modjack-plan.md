@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 20, 2026, at commit `6662360`, the latest app build.
+Last updated December 21, 2026, at commit `39c8adc`, the latest app build.
 
 ## Goal
 
@@ -12,8 +12,8 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 | Part | State |
 |---|---|
-| Public fork, branch `modjack` | Commit `6662360` builds and passes its tests |
-| APK of `6662360` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50694845067), kept until March 20, 2027 |
+| Public fork, branch `modjack` | Commit `39c8adc` builds and passes its tests |
+| APK of `39c8adc` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50699112900), kept until March 21, 2027 |
 | Original app | No changes on its `main` since December 1, 2026 (`ec62cca`), so the fork is up to date with it |
 | catmona's fork | All seven of its app fixes are in. Nothing newer than November 25, 2026 |
 | On the Thor | Unmodded Skyrim reaches the main menu. A Dragonborn's Fate installed and reached the game, but never yet with SKSE running |
@@ -76,7 +76,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 ### 1. Finish the A Dragonborn's Fate test
 
-1. Install the APK of `6662360`, over the current app if there is one. Don't uninstall.
+1. Install the APK of `39c8adc`, over the current app if there is one. Don't uninstall.
 2. MODJACK > GET A WABBAJACK LIST > A Dragonborn's Fate. Choose the same storage as before, then START DOWNLOAD. It should find the old archives and download little.
 3. PLAY THIS LIST, choose A Dragonborn's Fate Extended, press Play and start a **new game**.
 4. Go through tests 1 to 10 below.
