@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gamenative.externaldisplay.IMEInputReceiver
+import com.winlator.winhandler.MouseEventFlags
 import com.winlator.xserver.Pointer
 import com.winlator.xserver.XKeycode
 import com.winlator.xserver.XServer
@@ -70,8 +71,24 @@ internal object KeysAndMouse {
     fun keyDown(key: XKeycode) = send { it.injectKeyPress(key) }
     fun keyUp(key: XKeycode) = send { it.injectKeyRelease(key) }
     fun move(dx: Int, dy: Int) = send { it.injectPointerMoveDelta(dx, dy) }
-    fun button(button: Pointer.Button, down: Boolean) = send { if (down) it.injectPointerButtonPress(button) else it.injectPointerButtonRelease(button) }
-    fun click(button: Pointer.Button) = send { it.injectPointerButtonPress(button); Thread.sleep(50); it.injectPointerButtonRelease(button) }
+    fun button(button: Pointer.Button, down: Boolean) = send { press(it, button, down) }
+    fun click(button: Pointer.Button) = send { press(it, button, true); Thread.sleep(50); press(it, button, false) }
+
+    /**
+     * A mouse button. When the engine sends the game relative mouse movement, clicks go through its Windows-side
+     * handler, the way GameNative's own touchpad does it (TouchpadView); otherwise through the X server.
+     */
+    private fun press(xs: XServer, button: Pointer.Button, down: Boolean) {
+        val handler = xs.winHandler
+        if (xs.isRelativeMouseMovement && xs.inputEventSink == null && handler != null) {
+            val flags = when (button) {
+                Pointer.Button.BUTTON_LEFT -> if (down) MouseEventFlags.LEFTDOWN else MouseEventFlags.LEFTUP
+                Pointer.Button.BUTTON_RIGHT -> if (down) MouseEventFlags.RIGHTDOWN else MouseEventFlags.RIGHTUP
+                else -> 0
+            }
+            if (flags != 0) handler.mouseEvent(flags, 0, 0, 0)
+        } else if (down) xs.injectPointerButtonPress(button) else xs.injectPointerButtonRelease(button)
+    }
 
     /** Wheel steps: positive scrolls down. */
     fun scroll(steps: Int) {
