@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 21, 2026. The latest app build is commit `c9794b5` (private run 50708465164, APK kept until March 21, 2027), with the keyboard and mouse panel. Not tested on the Thor yet. The README's ModJack section was brought up to date the same day: what matters most for a list, SKSE in a list, settings for lists, privacy and security, status, and the GameNative parts.
+Last updated December 21, 2026. The latest app build is commit `370d6e0` (private run 50708465164, built as `c9794b5` before the commit messages were cleaned up, same files; APK kept until March 21, 2027), with the keyboard and mouse panel. Not tested on the Thor yet. The README's ModJack section was brought up to date the same day: what matters most for a list, SKSE in a list, settings for lists, privacy and security, status, and the GameNative parts.
 
 ## Goal
 
@@ -12,8 +12,8 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 | Part | State |
 |---|---|
-| Public fork, branch `modjack` | Commit `39c8adc` builds and passes its tests |
-| APK of `39c8adc` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50699112900), kept until March 21, 2027 |
+| Public fork, branch `modjack` | Commit `370d6e0` builds and passes its tests |
+| APK of `370d6e0` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50708465164), kept until March 21, 2027 |
 | Original app | No changes on its `main` since December 1, 2026 (`ec62cca`), so the fork is up to date with it |
 | catmona's fork | All seven of its app fixes are in. Nothing newer than November 25, 2026 |
 | On the Thor | Unmodded Skyrim reaches the main menu. A Dragonborn's Fate installed and reached the game, but never yet with SKSE running |
@@ -77,7 +77,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 ### 1. Finish the A Dragonborn's Fate test
 
-1. Install the APK of `c9794b5` (private run 50708465164), over the current app if there is one. Don't uninstall.
+1. Install the APK of `370d6e0` (private run 50708465164), over the current app if there is one. Don't uninstall.
 2. MODJACK > GET A WABBAJACK LIST > A Dragonborn's Fate. Choose the same storage as before, then START DOWNLOAD. It should find the old archives and download little.
 3. PLAY THIS LIST, choose A Dragonborn's Fate Extended, press Play and start a **new game**.
 4. Go through tests 1 to 10 below.
@@ -96,7 +96,7 @@ One problem per session and commit. Add a test for it where the code can be test
 
 ### 3b. Newer GameNative parts
 
-The owner chose: first finish the tests on `39c8adc` with the current parts (GameNative v1.4.0, FEX 2610-gn-5, Turnip T30, DXVK 2.6.1-gplasync). After that, try newer parts one at a time, each in its own build and Thor test: FEX 2611-gn-6 first, then a newer Turnip (Gen8 V38 or v27.0.0-R1), then DXVK 3.1.1, which has no gplasync. Keep a part only if mods still work as before. A full merge of GameNative v1.4.2 isn't planned.
+The owner chose: first finish the tests on `370d6e0` with the current parts (GameNative v1.4.0, FEX 2610-gn-5, Turnip T30, DXVK 2.6.1-gplasync). After that, try newer parts one at a time, each in its own build and Thor test: FEX 2611-gn-6 first, then a newer Turnip (Gen8 V38 or v27.0.0-R1), then DXVK 3.1.1, which has no gplasync. Keep a part only if mods still work as before. A full merge of GameNative v1.4.2 isn't planned.
 
 ### 4. Clean up and merge into the fork's `main`
 
@@ -164,7 +164,8 @@ Fill in the result and date after each one.
 - GitHub warns that Node.js 20 and `actions/setup-java@v4` are outdated. The build works, but the action versions will need an update.
 - Each private build uses about 20 of the account's included GitHub Actions minutes. Pushing to the private repository only when an APK is wanted would save them.
 - `modjack.md` gives the test status in short. This page has the full list.
-- ClamAV scan on December 21, 2026 (3,628,218 signatures): the APK of `6662360` and both repositories, 5,215 files, 0 infected. One Android check in it ran out of time on the APK. ModJack adds no binary files. GameNative's closed libraries can't be inspected. The environment "ModJack (SkyrimSE-DualScreen)" allows the signature server and GitHub's artifact storage for this.
+- On December 21, 2026 the owner allowed removing the `Claude-Session:` links that four commit messages from December 20 carried. The `modjack` history from `6f05c39` (then `a8393d1`) on was rewritten on both repositories, with the same files. Commit IDs from before that day's rewrite, such as `39c8adc` or `c9794b5`, now have new ones. GitHub can still show the old commits by their ID and on old build pages until it cleans them up itself.
+- ClamAV scan on December 21, 2026 (3,628,218 signatures): the APK of `1637735` (then `6662360`) and both repositories, 5,215 files, 0 infected. One Android check in it ran out of time on the APK. ModJack adds no binary files. GameNative's closed libraries can't be inspected. The environment "ModJack (SkyrimSE-DualScreen)" allows the signature server and GitHub's artifact storage for this.
 
 ## Open questions for the owner
 
