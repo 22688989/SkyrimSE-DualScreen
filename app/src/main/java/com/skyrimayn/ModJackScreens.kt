@@ -95,7 +95,7 @@ private fun PlaceRow(label: String, value: String, chosen: Boolean, where: Strin
 
 /** Choosing where the downloads go, and then starting. Nothing is downloaded before START. */
 @Composable
-internal fun DownloadTo(downloads: Long, installed: Long, onStart: (File) -> Unit) {
+internal fun DownloadTo(downloads: Long, installed: Long, textures: Boolean = false, onStart: (File) -> Unit) {
     val context = LocalContext.current
     val values by LauncherSettings.values.collectAsState()
     var chosen by remember { mutableStateOf<File?>(null) }
@@ -106,6 +106,13 @@ internal fun DownloadTo(downloads: Long, installed: Long, onStart: (File) -> Uni
     val other = chosen?.takeIf { c -> places.none { it.folder == c } }
     PlaceRow("ANOTHER FOLDER", other?.name ?: "CHOOSE", other != null, other?.path ?: "You pick the folder") { picker.launch(null) }
     for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
+    if (textures) {
+        val c = LauncherSettings.textureSize
+        val v = values[c.key] ?: c.default
+        EntryRow(c.label.uppercase(), v.uppercase()) { LauncherSettings.set(c, next(c.options, v)) }
+        Note(if (v == "Full") "Textures are installed at the size the list has. 2K saves memory and storage, and on the Thor's screen looks much the same."
+            else "Textures larger than $v are made smaller while the list installs. To change it later, delete the list and install it again: the downloads are kept.")
+    }
     val to = chosen
     val free = places.firstOrNull { it.folder == to }?.free ?: to?.usableSpace ?: Long.MAX_VALUE
     if (free < downloads) Note("The downloads are up to ${gb(downloads)} and there's ${gb(free)} free. What you already have isn't downloaded again, so it may still fit: it's checked before downloading.")
@@ -170,7 +177,7 @@ internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
     val values by LauncherSettings.values.collectAsState()
     var rest by remember { mutableStateOf(false) }
     val entry = picked
-    fun begin(e: MjEntry, folder: File) { picked = null; browsing = false; files = null; ModJack.start(context, e, folder, mapOf("off" to if (rest) "too" else "")) }
+    fun begin(e: MjEntry, folder: File) { picked = null; browsing = false; files = null; ModJack.start(context, e, folder, mapOf("off" to if (rest) "too" else "", "textures" to LauncherSettings.get(LauncherSettings.textureSize))) }
     LaunchedEffect(browsing, again) {
         if (browsing && lists == null) { problem = null; runCatching { ModJack.gallery() }.onSuccess { lists = it; ModJack.findUpdates(it) }.onFailure { problem = it.message } }
     }
@@ -222,7 +229,7 @@ internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
                 EntryRow("MODS THE LIST HAS OFF", if (rest) "INSTALL TOO" else "LEAVE OUT") { rest = !rest }
                 val account by ModManager.account.collectAsState()
                 if (account?.premium != true) Note("Without Nexus Premium, Nexus asks you to press SLOW DOWNLOAD for each file: hundreds of times for most lists.")
-                DownloadTo(entry.downloads, entry.installed) { begin(entry, it) }
+                DownloadTo(entry.downloads, entry.installed, textures = true) { begin(entry, it) }
             }
         }
         if (r != null && r.mods.isNotEmpty()) EntryRow("WHAT'S IN IT", "${r.mods.size} MODS AND FILES") { contents = true }

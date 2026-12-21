@@ -34,6 +34,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Keyboard | Capitals and symbols reach the game |
 | Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings |
 | catmona's fixes | Load order on import, `.esl` order, helper DLLs, faster launch, game-exit message, pad answers Windows dialogs, WINE LOG |
+| Texture size | TEXTURE SIZE (Full, 4K, 2K, 1K) on a Wabbajack list's download page. Larger textures lose their largest sizes while they're written, also those that go into archives the list builds |
 | Security | Nexus key kept encrypted. GameNative's analytics, feedback dialog and AI debug offer off. The build stops if `gradle-wrapper.jar` isn't Gradle's own |
 
 ## Decisions
@@ -51,6 +52,8 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Console tab off by default | The owner's request: only there when switched on |
 | Plain HTTP stays allowed | Steam's cloud saves and GameNative's Steam code can use it. List files are checked against their hash, Nexus downloads use HTTPS |
 | The game engine's downloads aren't checked against a hash | GameNative publishes no hashes, and fixed ones would stop Skyrim from starting whenever GameNative updates a file. They come over HTTPS from GameNative |
+| TEXTURE SIZE is chosen before installing and kept for that install | The owner's request: see it before the list installs. Changing it means deleting the list and installing again, which reuses the downloads |
+| TEXTURE SIZE only for Wabbajack lists so far | Their installer writes every file itself. Collections and single mods could follow. Archives (`.bsa`) a mod ships ready-made aren't changed |
 | Privacy rules in `AGENTS.md` | The owner's request: nothing about the owner in the public fork, its commits or its build logs |
 
 ## Problems found on the Thor
@@ -86,7 +89,7 @@ One problem per session and commit. Add a test for it where the code can be test
 
 ### 3. Widen the tests, one at a time
 
-1. A small Nexus collection made for Skyrim 1.7.104. None has been chosen yet.
+1. A Nexus collection. The owner asked about Immersive & Adult (over 500 mods, under 25 GB, made for Skyrim 1.6.1170, adult-tagged). Expect trouble: the app switches off SKSE plugins built for 1.6.1170, and that list has many. A collection made for 1.7.104 would be the cleaner test. None was confirmed yet, because Nexus's site couldn't be reached from the session
 2. Keizaal, a mid-sized Wabbajack list (about 39 GB download, 43 GB installed).
 3. Tuxborn Low Only (140 GB download, 219 GB installed). Expect trouble: it uses Community Shaders, and the README warns that lighting overhauls can stop Skyrim from starting.
 
@@ -101,7 +104,11 @@ When stage 1 works, and the owner says so:
 
 ### 5. Offer it to Plus-Cloud
 
-Only when the owner decides to:
+The owner decided: when all tests pass, offer the whole of it to Plus-Cloud. If they don't answer within 30 days, the app is spun off under a new name, in a new public repository that also publishes the APK, so updates don't wait for the original project.
+
+Open before the spin-off: rule 2 forbids publishing the APK, because it packs GameNative libraries marked "Proprietary, all rights reserved". The original app does publish its APK on its releases page. Publishing ours needs GameNative's permission for those libraries, or a build without them. Ask the owner before changing rule 2.
+
+Steps for the offer:
 
 1. Search their issues and pull requests for Wabbajack and Mod Organizer, then open an issue that describes the idea. They have no written rule about AI, and nearly all of their own commits credit Claude as co-author.
 2. Ask in what size they want it. The whole change is over 7,000 lines. The keyboard fix and catmona's fixes are useful to them on their own.
@@ -133,6 +140,7 @@ Fill in the result and date after each one.
 | 17 | Keizaal | Installs and starts | |
 | 18 | Tuxborn Low Only | Installs and starts | |
 | 19 | Nexus key encrypted | After updating, still signed in to Nexus, and a Nexus download works. After closing and opening the app, still signed in | |
+| 20 | TEXTURE SIZE | 2K chosen before START DOWNLOAD. The log says textures over 2K are made smaller, CHECK reports all files fine, and the game shows no missing or purple textures | |
 
 ## Known limits
 
@@ -148,10 +156,10 @@ Fill in the result and date after each one.
 - GitHub warns that Node.js 20 and `actions/setup-java@v4` are outdated. The build works, but the action versions will need an update.
 - Each private build uses about 20 of the account's included GitHub Actions minutes. Pushing to the private repository only when an APK is wanted would save them.
 - `modjack.md` gives the test status in short. This page has the full list.
-- No virus scan has been run: the sessions so far couldn't reach ClamAV's signature server or GitHub's artifact storage. ModJack adds no binary files. GameNative's closed libraries can't be inspected.
+- ClamAV scan on December 21, 2026 (3,628,218 signatures): the APK of `6662360` and both repositories, 5,215 files, 0 infected. One Android check in it ran out of time on the APK. ModJack adds no binary files. GameNative's closed libraries can't be inspected. The environment "ModJack (SkyrimSE-DualScreen)" allows the signature server and GitHub's artifact storage for this.
 
 ## Open questions for the owner
 
 1. Is the `FORK_KEYSTORE.txt` file saved somewhere safe outside the chat? GitHub can't show a stored secret again, and without the key every later build needs an uninstall.
-2. Which small Nexus collection should be tested?
+2. Which Nexus collection should be tested? Immersive & Adult was asked about, see step 3.
 3. Should this go to Plus-Cloud at all, and as one piece or in parts?

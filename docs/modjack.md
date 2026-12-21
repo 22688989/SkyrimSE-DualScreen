@@ -81,7 +81,7 @@ A list that brings its own SKSE uses that one. A list without it uses the one in
 
 1. Mod Manager > MODJACK > GET A WABBAJACK LIST, or GET A NEXUS COLLECTION.
 2. Open a list. The top screen shows its picture, sizes, description, guide (when it is on GitHub) and mods. L1 and R1 change the page, up and down scroll.
-3. Choose where the downloads go. Nothing is downloaded yet.
+3. Choose where the downloads go, and for a Wabbajack list the TEXTURE SIZE. Nothing is downloaded yet.
 4. Press START DOWNLOAD.
 5. When it is ready, press PLAY THIS LIST and choose a profile, then press Play.
 6. Start a new game. Saves made without the list, or with another one, aren't safe to use.
@@ -97,6 +97,17 @@ Lists are sorted smallest first. SHOW: FEATURED and SIZE: FITS hide some of them
 | A file that can't be downloaded | The install can't finish | It can go on without it |
 | Optional mods | Mods the list has switched off can be added | Chosen before or after installing |
 | Not supported | PC tools in the list | Scripted (C#) installers and `SkyrimPrefs.ini` changes |
+
+### Texture size
+
+TEXTURE SIZE is on a Wabbajack list's download page, before START DOWNLOAD. Each tap steps through Full, 4K, 2K and 1K.
+
+| Choice | What happens |
+|---|---|
+| Full | Textures are installed as the list has them |
+| 4K, 2K, 1K | Larger textures lose their largest sizes while the list installs. Nothing is re-encoded, so it's quick |
+
+On the Thor's 6 inch screen, 2K looks much the same as larger textures and needs less memory and storage. It applies to that install: to change it, delete the list and install it again. The downloads are kept, so nothing is downloaded again. Archives that a mod ships ready-made (`.bsa`) stay as they are. Nexus collections don't have the choice yet.
 
 ### Progress
 
@@ -201,3 +212,4 @@ The full test list is in the [project plan](modjack-plan.md).
 | Nexus collections | Not tested yet |
 | Large lists, such as Tuxborn | Not tested yet |
 | Renaming `ModJack downloads` to `modjack_downloads` | Only in automated tests |
+| TEXTURE SIZE | Only in automated tests |

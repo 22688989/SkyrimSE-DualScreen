@@ -101,7 +101,8 @@ internal class MjPlan(private val list: MjList, private val store: File, usable:
     }
 
     /** Writes down what's installed now. Call it when everything is. */
-    fun record(stopped: () -> Boolean = { false }) {
+    /** [shrunk]: TEXTURE SIZE was on, so textures are read from disk like the ones made here. */
+    fun record(stopped: () -> Boolean = { false }, shrunk: Boolean = false) {
         fun row(to: String, asked: Long, onDisk: Long?) {
             if (stopped()) throw MjInstaller.Stopped()
             val f = paths.dest(store, to)
@@ -110,7 +111,7 @@ internal class MjPlan(private val list: MjList, private val store: File, usable:
         for (f in list.files) {
             val low = MjList.norm(f.to)
             if (low.startsWith(MjList.TEMP + "/") || f.kind == MjKind.REMAPPED || fresh(low)) continue
-            row(f.to, f.hash, if (f.kind == MjKind.TEXTURE) null else f.hash)   // textures are made here, so they differ from the list's
+            row(f.to, f.hash, if (f.kind == MjKind.TEXTURE || shrunk && low.endsWith(".dds")) null else f.hash)   // textures are made here, so they differ from the list's
         }
         for (b in list.bsas) row(b.to, b.hash, null)
         for (m in list.merges) row(m.to, m.hash, m.hash)

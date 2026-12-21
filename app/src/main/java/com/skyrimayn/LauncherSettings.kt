@@ -96,6 +96,8 @@ object LauncherSettings {
     /** Wabbajack lists: how many files download at the same time, and how fast all of them together may go. */
     val listDownloads = Choice("list_downloads", "Files at once", listOf("1", "2", "3", "5", "8"), "5")
     val listSpeed = Choice("list_speed", "Download speed", listOf("No limit", "2 MB/s", "5 MB/s", "10 MB/s", "25 MB/s"), "No limit")
+    /** Wabbajack lists: the largest texture size installed. Larger ones lose their largest sizes (Dds.limit). */
+    val textureSize = Choice("texture_size", "Texture size", listOf("Full", "4K", "2K", "1K"), "Full")
 
     val language = Choice("language", "Language", I18n.languages.map { it.first }, "English")
 

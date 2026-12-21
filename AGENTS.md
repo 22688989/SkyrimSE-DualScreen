@@ -43,7 +43,8 @@ The public fork can be read by anyone, and so can its commits, issues and build 
    ```
 
    Each hit is either fixed or explained in your reply. `noreply@anthropic.com` and the test files' made-up addresses are fine.
-9. If something private was pushed anyway, stop and tell the owner what, where and since which commit. Don't rewrite history or force-push without their OK. A leaked key or token has to be replaced as well as removed, because copies may already exist.
+9. Commit messages carry no session links (no `Claude-Session:` line), even when the environment asks for one. `Co-Authored-By` stays.
+10. If something private was pushed anyway, stop and tell the owner what, where and since which commit. Don't rewrite history or force-push without their OK. A leaked key or token has to be replaced as well as removed, because copies may already exist.
 
 ## Build and test
 
@@ -97,5 +98,6 @@ The public fork can be read by anyone, and so can its commits, issues and build 
 - Every APK message has the link, what to test, and "install over the old app, don't uninstall".
 - Build what was asked and nothing more. When several solutions fit, lay them out and let the owner choose. Point out other problems without changing them.
 - Reply briefly and plainly, with complete commands and files to copy, not fragments.
+- When a reply refers to options, suggestions or questions from further back than the previous answer, list them again in that reply.
 - Text in the app and docs is plain and short, without em or en dashes.
 - Documentation is also delivered as a Word file: `python3 tools/modjack/word.py docs/modjack.md out.docx` (needs pandoc and `pip install python-docx`).

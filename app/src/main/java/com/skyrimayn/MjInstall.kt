@@ -253,6 +253,8 @@ internal class MjInstaller(
     private val list: MjList, private val store: File, private val game: File, private val downloads: String,
     private val unpack: MjExtractor, private val source: (MjArchive) -> File?,
     private val stopped: () -> Boolean = { false }, private val paths: MjPaths = MjPaths(list), private val onProgress: (Long, Long, String) -> Unit = { _, _, _ -> },
+    /** TEXTURE SIZE: textures larger than this on either side are shrunk while they're written. 0: kept as they are. */
+    private val textureLimit: Int = 0,
 ) {
     private val journal = File(store, "modjack-progress.txt")
     private val finished = HashSet<String>()
@@ -344,8 +346,11 @@ internal class MjInstaller(
     private fun noted(line: String) = synchronized(finished) { line in finished }
 
     private fun isDone(a: Long, items: List<MjFile>) = noted("A" + XxHash64.text(a)) && items.all { f ->
-        bsaFor(f)?.let { bsaDone(it) } == true || dest(f.to).let { if (f.kind == MjKind.TEXTURE) it.length() > 0 else it.isFile && it.length() == f.size }
+        bsaFor(f)?.let { bsaDone(it) } == true || dest(f.to).let { if (f.kind == MjKind.TEXTURE || shrinks(f.to)) it.length() > 0 else it.isFile && it.length() == f.size }
     }
+    /** A texture that TEXTURE SIZE may have made smaller, so its size and hash can differ from the list's. */
+    private fun shrinks(to: String) = textureLimit > 0 && to.endsWith(".dds", true)
+
     private fun bsaDone(b: MjBsa) = noted("B" + b.to) && dest(b.to).isFile
 
     private fun inline(zip: ZipFile, f: MjFile) {
@@ -427,6 +432,8 @@ internal class MjInstaller(
                     if (!(mayMove && i == sorted.lastIndex && from.renameTo(to))) from.inputStream().use { s -> to.outputStream().use { o -> s.copyTo(o, 1 shl 18) } }
                 }
             }
+            // Also the textures that go into an archive the list builds: they're written here first.
+            if (shrinks(f.to)) Dds.cap(to, textureLimit)
         }
     }
 

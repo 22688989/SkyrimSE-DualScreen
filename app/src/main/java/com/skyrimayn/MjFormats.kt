@@ -436,6 +436,32 @@ internal object BsaArchive {
  * mod's own, and it is quick. The compression format stays the mod's, so a few textures end up larger than in Wabbajack.
  */
 internal object Dds {
+    /** The largest size for the player's choice in TEXTURE SIZE ("Full", "4K", "2K", "1K"); 0: no limit. */
+    fun limit(choice: String): Int = when (choice) { "4K" -> 4096; "2K" -> 2048; "1K" -> 1024; else -> 0 }
+
+    /**
+     * Shrinks [file] in place until neither side is over [max], by dropping its largest sizes, the same way as [fit].
+     * A texture that has no smaller sizes stored, or isn't a DDS this understands, stays as it is. Returns true if it shrank.
+     */
+    fun cap(file: File, max: Int): Boolean {
+        if (max <= 0) return false
+        val head = ByteArray(32)
+        val got = file.inputStream().use { s -> var n = 0; while (n < 32) { val r = s.read(head, n, 32 - n); if (r < 0) break; n += r }; n }
+        if (got < 32 || le32(head, 0) != 0x20534444) return false
+        val h = le32(head, 12); val w = le32(head, 16); val have = maxOf(1, le32(head, 28))
+        if (w <= 0 || h <= 0) return false
+        var drop = 0
+        while (drop < have - 1 && maxOf(w shr drop, h shr drop) > max) drop++
+        if (drop == 0) return false
+        val tmp = File(file.path + ".small")
+        try {
+            fit(file, tmp, maxOf(1, w shr drop), maxOf(1, h shr drop), 0)
+            if (tmp.length() >= file.length()) { tmp.delete(); return false }
+            if (!tmp.renameTo(file)) { file.delete(); if (!tmp.renameTo(file)) throw IOException("${file.name} couldn't be replaced") }
+        } finally { tmp.delete() }
+        return true
+    }
+
     fun fit(from: File, to: File, width: Int, height: Int, mips: Int) {
         val head = ByteArray(148)
         val got = from.inputStream().use { s -> var n = 0; while (n < 148) { val r = s.read(head, n, 148 - n); if (r < 0) break; n += r }; n }

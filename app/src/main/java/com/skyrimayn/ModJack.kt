@@ -435,7 +435,9 @@ object ModJack {
         }
 
         val building = Building(job)
-        val installer = MjInstaller(list, store, game, job.folder.path, MjUnpack(LibArchive), { found[it.hash] }, ::halted, plan.paths) { done, total, what -> building.at("INSTALLING  ${gb(done)} OF ${gb(total)} GB", what, done, total) }
+        val limit = Dds.limit(job.about.getProperty("textures").orEmpty())
+        if (limit > 0) note("Textures over ${limit / 1024}K are made smaller")
+        val installer = MjInstaller(list, store, game, job.folder.path, MjUnpack(LibArchive), { found[it.hash] }, ::halted, plan.paths, { done, total, what -> building.at("INSTALLING  ${gb(done)} OF ${gb(total)} GB", what, done, total) }, limit)
         val missing = wanted.filter { !found.containsKey(it.hash) }
         missing.filter { it.source.type in NOWHERE }.takeIf { it.isNotEmpty() }
             ?.let { l -> throw Trouble("${l.size} files can't be downloaded from anywhere. Creation Club content has to be bought and downloaded in the game first.", l.map { it.name }) }
@@ -453,7 +455,7 @@ object ModJack {
         show(job, "INSTALLING")
         LinkedList.begin(app.filesDir, job.name, job.hash, update)
         plan.removeOld()
-        installer.run { show(job, "WRITING DOWN WHAT'S INSTALLED"); plan.record(::halted) }
+        installer.run { show(job, "WRITING DOWN WHAT'S INSTALLED"); plan.record(::halted, limit > 0) }
         File(store, ABOUT).writer().use { job.about.store(it, null) }
         runCatching { ListFixes.update(app.filesDir, URL(ListFixes.MANIFEST).openConnection().run { connectTimeout = 15_000; readTimeout = 15_000; getInputStream().bufferedReader().use { it.readText() } }) }
         _updates.value = _updates.value - job.name
