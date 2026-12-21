@@ -20,6 +20,7 @@
 - **TEXTURE SIZE** on a Wabbajack list's download page: Full, 4K, 2K or 1K. Larger textures are made smaller while the list installs, which saves memory and storage.
 - The Nexus API key is kept encrypted. One saved by an earlier build is encrypted the first time the app opens.
 - **Keyboard and mouse on the bottom screen:** the keyboard button next to ⚙ opens keys, a touchpad and mouse buttons for mod windows that want them, such as Community Shaders' menu or Open Animation Replacer's editor.
+- ⚙ > KEYBOARD AND MOUSE hides or shows the keyboard button.
 - ON-SCREEN KEYBOARD is gone from ⚙ > GAME. To name a character or type anything else, use TYPE in the keyboard and mouse panel.
 - Every build has its own version, such as `1.0.7-mj.42-abc1234` (build number and commit). The download, the APK, the start screen and problem reports show it.
 - GameNative's game feedback dialog and AI debug offer no longer appear after a game. Both sent data to GameNative's servers.

@@ -80,6 +80,8 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
     val values by LauncherSettings.values.collectAsState()
     val tabs = Tab.entries.filter { it != Tab.CONSOLE || values[LauncherSettings.consoleTab.key] == "On" }
     LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.CHARACTER }
+    val keysOn = (values[LauncherSettings.keysButton.key] ?: LauncherSettings.keysButton.default) == "On"
+    LaunchedEffect(keysOn) { if (!keysOn) showKeys = false }
     LaunchedEffect(Unit) { SkyrimConsole.reset() }
     val pauseOn = (values[LauncherSettings.pauseMenus.key] ?: LauncherSettings.pauseMenus.default) == "On"
     val paused = inGame && pauseOn && (showSettings || tab in setOf(Tab.QUESTS, Tab.ITEMS, Tab.MAGIC, Tab.MAP))
@@ -91,7 +93,7 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
         Column(Modifier.fillMaxSize()) {
             TabStrip(tabs, tab, player?.name.orEmpty(), paused, { if (it != Tab.MAP) mapFocus = null; if (it != tab) GameSounds.play(GameSounds.Cue.TAB); tab = it },
                 onSettings = { GameSounds.play(GameSounds.Cue.OK); showSettings = true },
-                onKeys = { GameSounds.play(GameSounds.Cue.OK); showKeys = true })
+                onKeys = if (keysOn) ({ GameSounds.play(GameSounds.Cue.OK); showKeys = true }) else null)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val p = player
                 if (p == null) Waiting() else androidx.compose.animation.Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(150), label = "tab") { t ->
@@ -142,7 +144,7 @@ private fun BoxScope.Notice(text: String) {
 }
 
 @Composable
-private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolean, onSelect: (Tab) -> Unit, onSettings: () -> Unit, onKeys: () -> Unit) {
+private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolean, onSelect: (Tab) -> Unit, onSettings: () -> Unit, onKeys: (() -> Unit)?) {
     val haptic = rememberHaptics()
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +164,8 @@ private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolea
             }
             if (paused) SkyText("❚❚", 10.sp, Sky.Dim, 0.sp, modifier = Modifier.padding(start = 2.dp))
             // Keyboard and mouse, for mod windows that ask for them (Community Shaders, Open Animation Replacer).
-            KeysIcon(Sky.Dim, Modifier.clickable(onClick = onKeys).padding(horizontal = 8.dp, vertical = 11.dp))
+            // Hidden with ⚙ > KEYBOARD AND MOUSE off.
+            if (onKeys != null) KeysIcon(Sky.Dim, Modifier.clickable(onClick = onKeys).padding(horizontal = 8.dp, vertical = 11.dp))
             SkyText("⚙", 16.sp, Sky.Dim, 0.sp, modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 9.dp))
         }
         Rule(Modifier.padding(horizontal = 8.dp))
@@ -1186,6 +1189,7 @@ private fun InGameSettings(onClose: () -> Unit, onNotice: (String) -> Unit) {
                 SelectorRow("HAPTICS", LauncherSettings.haptics.options, values[LauncherSettings.haptics.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.haptics, it) }
                 SelectorRow("DIM WITH GAME LIGHT", LauncherSettings.gameLightDim.options, values[LauncherSettings.gameLightDim.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.gameLightDim, it) }
                 SelectorRow("CONSOLE TAB", LauncherSettings.consoleTab.options, values[LauncherSettings.consoleTab.key] ?: LauncherSettings.consoleTab.default, { it.uppercase() }) { pick(LauncherSettings.consoleTab, it) }
+                SelectorRow("KEYBOARD AND MOUSE", LauncherSettings.keysButton.options, values[LauncherSettings.keysButton.key] ?: LauncherSettings.keysButton.default, { it.uppercase() }) { pick(LauncherSettings.keysButton, it) }
                 SectionHeader("ACHIEVEMENTS")
                 EntryRow("STEAM ACHIEVEMENTS", Achievements.summary(achievements) ?: "VIEW") { showAchievements = true }
                 SelectorRow("UNLOCK POPUP", LauncherSettings.achievementPopup.options, values[LauncherSettings.achievementPopup.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.achievementPopup, it) }

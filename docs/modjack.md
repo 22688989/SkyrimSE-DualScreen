@@ -165,7 +165,7 @@ The app presses the keys a player would, so it can't see whether the console rea
 
 ## Keyboard and mouse
 
-Some mods open a window of their own that wants a keyboard and mouse, such as Community Shaders' menu or Open Animation Replacer's editor. The small keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE. It's there from the moment the game starts, before a save is loaded. The game keeps running underneath.
+Some mods open a window of their own that wants a keyboard and mouse, such as Community Shaders' menu or Open Animation Replacer's editor. The small keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE. It's there from the moment the game starts, before a save is loaded. The game keeps running underneath. To hide the button, set ⚙ > KEYBOARD AND MOUSE to OFF.
 
 The panel measures the bottom screen. When the keys and the touchpad fit together, they share the KEYS AND MOUSE tab. When they don't, KEYS and MOUSE are tabs of their own. NUMBERS always has the number keys and the numpad. On a narrow screen the F keys take two rows.
 
@@ -227,7 +227,7 @@ The full test list is in the [project plan](modjack-plan.md).
 | A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). The base profile loads its four plugins. Extended loads, but without SKSE, which is fixed in code and not tested yet. Longer play and saving aren't confirmed yet |
 | Capitals with the on-screen keyboard | Fixed in code, not tested yet |
 | Console tab | Not tested yet |
-| Keyboard and mouse panel | Not tested yet |
+| Keyboard and mouse panel | Keys work on an AYN Thor Max. The touchpad moves no pointer yet |
 | Installing SKSE from setup or the launcher | Installs (December 20, 2026). Its name was shown wrong, which is fixed in code and not tested yet |
 | List details on the top screen | Not tested yet |
 | Nexus collections | Not tested yet |
