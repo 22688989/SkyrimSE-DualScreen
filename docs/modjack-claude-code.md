@@ -23,7 +23,7 @@ Your personal instructions for Claude may not carry over either. I found nothing
 ## Before you move
 
 1. **Save** `FORK_KEYSTORE.txt` **somewhere safe**, such as your password manager. GitHub never shows a stored secret again. Without the key, every later build needs an uninstall, which deletes your lists. Never paste its text into a chat.
-2. Install the current APK (commit `6662360`) over the app on your Thor, if you haven't yet: <https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50694845067>
+2. Install the current APK (commit `39c8adc`) over the app on your Thor, if you haven't yet: <https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50699112900>
 
 ## Set up Claude Code
 
@@ -48,7 +48,7 @@ Paste this into the first session. It only checks the setup and changes nothing.
 
 > Read AGENTS.md, docs/modjack-plan.md and docs/modjack.md on the modjack branch. Run tools/modjack/test.sh. Check that you can push to both 22688989/SkyrimSE-DualScreen and 22688989/SkyrimSE-DualScreen-private, without pushing anything. Then tell me in a few sentences where the project stands, what the next step is, and whether anything is missing. Don't change any code yet.
 
-The setup is right when Claude reports 83 passing tests, names commit `6662360` as the latest app build and gives the A Dragonborn's Fate test as the next step.
+The setup is right when Claude reports 83 passing tests, names commit `39c8adc` as the latest app build and gives the A Dragonborn's Fate test as the next step.
 
 ## Working from then on
 
