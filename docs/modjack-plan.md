@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 21, 2026. The latest app build is commit `a4c8bb6` (private run 50706129661, APK kept until March 21, 2027), with the keyboard and mouse panel. Not tested on the Thor yet. The README's ModJack section was brought up to date the same day: what matters most for a list, SKSE in a list, settings for lists, privacy and security, status, and the GameNative parts.
+Last updated December 21, 2026. The latest app build is commit `c9794b5` (private run 50708465164, APK kept until March 21, 2027), with the keyboard and mouse panel. Not tested on the Thor yet. The README's ModJack section was brought up to date the same day: what matters most for a list, SKSE in a list, settings for lists, privacy and security, status, and the GameNative parts.
 
 ## Goal
 
@@ -77,7 +77,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 ### 1. Finish the A Dragonborn's Fate test
 
-1. Install the APK of `39c8adc`, over the current app if there is one. Don't uninstall.
+1. Install the APK of `c9794b5` (private run 50708465164), over the current app if there is one. Don't uninstall.
 2. MODJACK > GET A WABBAJACK LIST > A Dragonborn's Fate. Choose the same storage as before, then START DOWNLOAD. It should find the old archives and download little.
 3. PLAY THIS LIST, choose A Dragonborn's Fate Extended, press Play and start a **new game**.
 4. Go through tests 1 to 10 below.
