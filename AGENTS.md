@@ -50,7 +50,7 @@ The public fork can be read by anyone, and so can its commits, issues and build 
 
 - `tools/modjack/test.sh` runs the mod code's tests in under a minute, without the Android SDK. Run it before every commit.
 - It can't compile the Compose screens, `ModManager`, `ModOverlay` or `SkyrimEngine`. Only the GitHub build does, so a change isn't done until that has passed.
-- Pushing `modjack` starts `.github/workflows/build-apk.yml`. The public run compiles and runs the tests. The private run compiles and offers the APK as the artifact `SkyrimSE-DualScreen-ModJack`, about 20 minutes later.
+- Pushing `modjack` starts `.github/workflows/build-apk.yml`. The public run compiles and runs the tests. The private run compiles and offers the APK as the artifact `ModJack-<version>`, about 20 minutes later. GitHub builds get the version `1.0.7-mj.<run number>-<commit>` (`app/build.gradle.kts`); the APK file, the artifact and the app show it. Name that version in every APK message.
 - Push the same commit to both:
 
   ```bash

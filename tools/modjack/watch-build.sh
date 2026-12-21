@@ -14,7 +14,7 @@ echo "$state  https://github.com/$repo/actions/runs/$id"
 [ -n "$id" ] || exit 1
 gh api "repos/$repo/actions/runs/$id/jobs" --jq '.jobs[].steps[] | "  \(.name): \(.conclusion // .status)"'
 case "$state" in
-    completed*) gh run view "$id" -R "$repo" --log 2>/dev/null | cut -f3- | grep -E "APK: [0-9a-f]|^\S+ e: |What went wrong|FAILED|OutOfMemory" -A2 | cut -c1-300 | head -60
+    completed*) gh run view "$id" -R "$repo" --log 2>/dev/null | cut -f3- | grep -E "APK: [0-9a-f]|^Version: |^\S+ e: |What went wrong|FAILED|OutOfMemory" -A2 | cut -c1-300 | head -60
         gh api "repos/$repo/actions/runs/$id/artifacts" --jq '.artifacts[] | "artifact: \(.name), kept until \(.expires_at)"';;
 esac
 case "$state" in "completed success"*) exit 0;; *) exit 1;; esac

@@ -66,11 +66,17 @@ jobs:
           key=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
           echo "APK: $signed, key: $key"
           if [ "$signed" != "$key" ]; then echo "::error::The APK isn't signed with the key in FORK_KEYSTORE."; exit 1; fi
+          # The download and the APK inside it carry the version the app shows, so you can tell builds apart.
+          version=$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)aapt2" dump badging app/build/outputs/apk/modern/release/*.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          case "$version" in *-mj.*) ;; *) echo "::error::The APK's version ($version) has no build number."; exit 1;; esac
+          mv app/build/outputs/apk/modern/release/*.apk "app/build/outputs/apk/modern/release/ModJack-$version.apk"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Version: $version"
       - uses: actions/upload-artifact@v4
         # Anyone signed in to GitHub can download a public repository's artifacts, and the APK has libraries that may not be shared.
         if: steps.key.outputs.ready == 'true' && github.event.repository.private
         with:
-          name: SkyrimSE-DualScreen-ModJack
+          name: ModJack-${{ env.VERSION }}
           path: app/build/outputs/apk/modern/release/*.apk
           if-no-files-found: error
       - name: Test

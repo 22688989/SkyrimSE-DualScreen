@@ -12,6 +12,8 @@ Applies to Skyrim Special Edition 1.7.104 and the `modjack` branch, December 20,
 | Every later build of the fork | Open the new APK and choose Update or Install | Lists, settings, saves and downloads stay |
 | Uninstalling the fork | Only if you have to. Back up your saves first | Installed lists and everything else in the app's storage are deleted |
 
+**Which build you have:** each build has a version like `1.0.7-mj.42-abc1234`: the app's version, the build number (higher is newer) and the commit. The download, the APK inside it, the start screen, Android's app info and problem reports all show the same one.
+
 If Android refuses an update, note the exact message before uninstalling anything.
 
 The build is the right one when the Mod Manager has a MODJACK tab.

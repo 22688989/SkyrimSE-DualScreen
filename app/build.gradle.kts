@@ -66,7 +66,9 @@ android {
 
         // Skyrim AYN release numbering (GitHub tags vX.Y.Z); the code only ever goes up.
         versionCode = 118
-        versionName = "1.1.0"
+        // GitHub builds add the build number and commit, so each APK says which one it is: 1.1.0-mj.42-abc1234.
+        // Shown on the start screen, in Android's app info and in problem reports. A local build stays 1.1.0.
+        versionName = "1.1.0" + (System.getenv("GITHUB_RUN_NUMBER")?.let { "-mj.$it-" + System.getenv("GITHUB_SHA").orEmpty().take(7) } ?: "")
 
         // Updates and problem reports go to the GitHub project that built the app, so a fork's never reach the original.
         buildConfigField("String", "REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "Plus-Cloud/SkyrimSE-DualScreen"}\"")
