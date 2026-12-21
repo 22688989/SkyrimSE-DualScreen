@@ -89,7 +89,7 @@ One problem per session and commit. Add a test for it where the code can be test
 
 ### 3. Widen the tests, one at a time
 
-1. A Nexus collection. The owner asked about Immersive & Adult (over 500 mods, under 25 GB, made for Skyrim 1.6.1170, adult-tagged). Expect trouble: the app switches off SKSE plugins built for 1.6.1170, and that list has many. A collection made for 1.7.104 would be the cleaner test. None was confirmed yet, because Nexus's site couldn't be reached from the session
+1. A Nexus collection. Immersive & Adult (revision 104, Oct 7, 2026, 566 files, 23.5 GB, adult-tagged) and its smaller sister Immersive & Pure (revision 16, 494 files, 16.1 GB, also adult-tagged) both target Skyrim 1.7.104, per Nexus's API on Dec 21. An earlier note here said 1.6.1170; that was an older revision. Both ask for SKSE 2.3.1 (mod 30379), Address Library (32444), Engine Fixes with its preloader (17230) and powerofthree's Tweaks; Immersive & Adult adds OStim Standalone and its animation packs. Untested on the device. Immersive & Pure is the smaller first test.
 2. Keizaal, a mid-sized Wabbajack list (about 39 GB download, 43 GB installed).
 3. Tuxborn Low Only (140 GB download, 219 GB installed). Expect trouble: it uses Community Shaders, and the README warns that lighting overhauls can stop Skyrim from starting.
 
