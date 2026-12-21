@@ -31,7 +31,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Screens | MODJACK tab, list details on the top screen, time left, speed, files and log |
 | SKSE | Found in any folder of a list. Can also be installed from setup or the launcher, for lists without their own |
 | Console | Optional CONSOLE tab with common commands |
-| Keyboard | Capitals and symbols reach the game |
+| Keyboard | Capitals and symbols reach the game. ON-SCREEN KEYBOARD under ⚙ > GAME was removed on the owner's request; TYPE in the keyboard and mouse panel does the same |
 | Keyboard and mouse | A keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE: keys, sticky Shift, Ctrl and Alt, typing, a touchpad, scrolling and both mouse buttons, sent through the engine's X server. For mod windows such as Community Shaders' menu or OAR's editor. It measures the space it gets: keys and touchpad on one tab when they fit, otherwise KEYS, MOUSE and NUMBERS tabs. The Thor's bottom screen is 3.92 inches, 1080 by 1240 pixels; the size Android gives the app there isn't known, so it isn't hard-coded |
 | Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings |
 | catmona's fixes | Load order on import, `.esl` order, helper DLLs, faster launch, game-exit message, pad answers Windows dialogs, WINE LOG |
@@ -135,7 +135,7 @@ Fill in the result and date after each one.
 | 4 | Extended profile with SKSE | No SkyUI or DynDOLOD message, the game starts | |
 | 5 | Mods are on | ⚙ > PLUGINS LOADED BY THE GAME shows up to 36 plugins with a save loaded | |
 | 6 | SkyUI | The inventory is a list with columns, MOD CONFIGURATION is under System | |
-| 7 | Capitals | Name the character with a capital letter | |
+| 7 | Capitals | Name the character with a capital letter, typed with TYPE in the keyboard and mouse panel | |
 | 8 | Console tab | ⚙ > CONSOLE TAB on, then `tgm` | |
 | 9 | Save and load | Save, quit, start again, load | |
 | 10 | Longer play | 30 minutes without a crash, note the FPS | |

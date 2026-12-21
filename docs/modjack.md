@@ -171,7 +171,7 @@ The panel measures the bottom screen. When the keys and the touchpad fit togethe
 |---|---|
 | Keys | Esc, F1 to F12, the console key, Tab, Insert, Home, Page Up, Delete, End, Page Down, Backspace, Space, Enter, numpad * and the arrows. A key is down for as long as your finger is on it |
 | SHIFT, CTRL, ALT | One tap holds it for the next key, two taps keep it down, a third lets go |
-| TYPE | Opens the keyboard and types the text into the game |
+| TYPE | Opens the keyboard and types the text into the game, for example a character's name. It replaces ON-SCREEN KEYBOARD, which was under ⚙ > GAME |
 | TOUCHPAD | Drag to move the pointer, tap to click |
 | SCROLL | Drag up or down for the mouse wheel |
 | LEFT CLICK, RIGHT CLICK | Down while held. Hold LEFT CLICK and drag on the pad to drag |

@@ -1191,7 +1191,6 @@ private fun InGameSettings(onClose: () -> Unit, onNotice: (String) -> Unit) {
                 SelectorRow("UNLOCK POPUP", LauncherSettings.achievementPopup.options, values[LauncherSettings.achievementPopup.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.achievementPopup, it) }
                 SelectorRow("UNLOCK SOUND", LauncherSettings.achievementSound.options, values[LauncherSettings.achievementSound.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.achievementSound, it) }
                 SectionHeader("GAME")
-                EntryRow("ON-SCREEN KEYBOARD", "for naming your character") { SkyrimEngine.showKeyboard(); onClose() }
                 EntryRow("QUICKSAVE", null) { SkyrimEngine.quickSave(); onClose(); onNotice("Quicksaving…") }
                 EntryRow("WAIT", null) { SkyrimEngine.openWait(); onClose() }
                 EntryRow("SAVE AND QUIT TO LAUNCHER", null) {
