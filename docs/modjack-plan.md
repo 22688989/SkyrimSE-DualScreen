@@ -72,6 +72,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | SKSE shown as `7d ee b7 7deeb793-fe96` | Inferred: Nexus gives a storage ID instead of a file name | Fixed in code, not confirmed yet |
 | SKSE couldn't be installed while a list was in use | Mistake in the first SKSE build | Fixed in code, not confirmed yet |
 | Anniversary Edition content downloads again after a reinstall | With mods on, it goes into the app's storage | Not changed. The reference describes how to keep it |
+| Keyboard and mouse panel: keys work, the touchpad moves no pointer. Touch on the top screen doesn't work either, in or out of the panel | Not known. No fork commit changes the top screen's touch handling (checked against Plus-Cloud's code). The panel sent the mouse through the X server, which GameNative's own on-screen mouse doesn't use | The panel's mouse now goes through GameNative's Windows-side handler, as its on-screen mouse does, and logs which way it went. Not tested. The top screen needs a report with WINE LOG |
 
 ## Next steps
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gamenative.externaldisplay.IMEInputReceiver
 import com.winlator.winhandler.MouseEventFlags
+import com.winlator.winhandler.WinHandler
 import com.winlator.xserver.Pointer
 import com.winlator.xserver.XKeycode
 import com.winlator.xserver.XServer
@@ -70,31 +71,48 @@ internal object KeysAndMouse {
 
     fun keyDown(key: XKeycode) = send { it.injectKeyPress(key) }
     fun keyUp(key: XKeycode) = send { it.injectKeyRelease(key) }
-    fun move(dx: Int, dy: Int) = send { it.injectPointerMoveDelta(dx, dy) }
+    /**
+     * The mouse goes through the engine's Windows-side handler (winhandler.exe, Windows' own SendInput), the way
+     * GameNative's on-screen mouse does it (TouchMouse). The X server only when that handler isn't there.
+     */
+    private fun windows(xs: XServer): WinHandler? = xs.winHandler?.takeIf { xs.inputEventSink == null }
+
+    fun move(dx: Int, dy: Int) = send { xs ->
+        val h = windows(xs)
+        if (h != null) h.mouseEvent(MouseEventFlags.MOVE, dx, dy, 0) else xs.injectPointerMoveDelta(dx, dy)
+    }
     fun button(button: Pointer.Button, down: Boolean) = send { press(it, button, down) }
     fun click(button: Pointer.Button) = send { press(it, button, true); Thread.sleep(50); press(it, button, false) }
 
-    /**
-     * A mouse button. When the engine sends the game relative mouse movement, clicks go through its Windows-side
-     * handler, the way GameNative's own touchpad does it (TouchpadView); otherwise through the X server.
-     */
     private fun press(xs: XServer, button: Pointer.Button, down: Boolean) {
-        val handler = xs.winHandler
-        if (xs.isRelativeMouseMovement && xs.inputEventSink == null && handler != null) {
+        val h = windows(xs)
+        if (h != null) {
             val flags = when (button) {
                 Pointer.Button.BUTTON_LEFT -> if (down) MouseEventFlags.LEFTDOWN else MouseEventFlags.LEFTUP
                 Pointer.Button.BUTTON_RIGHT -> if (down) MouseEventFlags.RIGHTDOWN else MouseEventFlags.RIGHTUP
                 else -> 0
             }
-            if (flags != 0) handler.mouseEvent(flags, 0, 0, 0)
+            if (flags != 0) h.mouseEvent(flags, 0, 0, 0)
         } else if (down) xs.injectPointerButtonPress(button) else xs.injectPointerButtonRelease(button)
     }
 
     /** Wheel steps: positive scrolls down. */
     fun scroll(steps: Int) {
         if (steps == 0) return
-        val wheel = if (steps > 0) Pointer.Button.BUTTON_SCROLL_DOWN else Pointer.Button.BUTTON_SCROLL_UP
-        send { xs -> repeat(abs(steps)) { xs.injectPointerButtonPress(wheel); Thread.sleep(15); xs.injectPointerButtonRelease(wheel); Thread.sleep(15) } }
+        send { xs ->
+            val h = windows(xs)
+            if (h != null) h.mouseEvent(MouseEventFlags.WHEEL, 0, 0, -120 * steps)
+            else {
+                val wheel = if (steps > 0) Pointer.Button.BUTTON_SCROLL_DOWN else Pointer.Button.BUTTON_SCROLL_UP
+                repeat(abs(steps)) { xs.injectPointerButtonPress(wheel); Thread.sleep(15); xs.injectPointerButtonRelease(wheel); Thread.sleep(15) }
+            }
+        }
+    }
+
+    /** For bug reports: which way the mouse goes, and where the engine thinks the pointer is. */
+    fun logState(why: String) = send { xs ->
+        Timber.i("SkyrimAYN: keys and mouse ($why): windows side=${windows(xs) != null}, relative=${xs.isRelativeMouseMovement}, " +
+            "sink=${xs.inputEventSink != null}, pointer=${xs.pointer.x},${xs.pointer.y}")
     }
 
     /** Types text the way the bottom keyboard does for the game, capitals and symbols included. */
@@ -161,7 +179,7 @@ internal fun KeysAndMousePanel(onClose: () -> Unit) {
     var shown by remember { mutableIntStateOf(0) }   // redraws the modifier keys after a change
     var ready by remember { mutableStateOf(KeysAndMouse.ready()) }
     var chosen by remember { mutableStateOf<PadPage?>(null) }
-    LaunchedEffect(Unit) { while (true) { ready = KeysAndMouse.ready(); delay(1000) } }
+    LaunchedEffect(Unit) { KeysAndMouse.logState("opened"); while (true) { ready = KeysAndMouse.ready(); delay(1000) } }
     DisposableEffect(Unit) {
         onDispose {
             // Keys and buttons under a finger let go by themselves; Shift, Ctrl and Alt are let go here.
@@ -299,6 +317,7 @@ private fun Touchpad(modifier: Modifier) {
                     var moved = 0f
                     var lifted = false
                     motion.reset()
+                    KeysAndMouse.logState("touchpad")
                     while (!lifted) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == id }
                         if (change == null) {
