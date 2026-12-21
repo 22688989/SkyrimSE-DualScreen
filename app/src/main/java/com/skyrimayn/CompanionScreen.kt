@@ -65,6 +65,7 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
     var toast by remember { mutableStateOf<String?>(null) }
     var mapFocus by remember { mutableStateOf<Offset?>(null) }
     var showSettings by remember { mutableStateOf(startSettings) }
+    var showKeys by remember { mutableStateOf(false) }
     LaunchedEffect(toast) { if (toast != null) { delay(1800); toast = null } }
     val player by Link.player.collectAsState()
     val lists by Link.lists.collectAsState()
@@ -89,7 +90,8 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF161616), Sky.Bg), radius = 1400f))) {
         Column(Modifier.fillMaxSize()) {
             TabStrip(tabs, tab, player?.name.orEmpty(), paused, { if (it != Tab.MAP) mapFocus = null; if (it != tab) GameSounds.play(GameSounds.Cue.TAB); tab = it },
-                onSettings = { GameSounds.play(GameSounds.Cue.OK); showSettings = true })
+                onSettings = { GameSounds.play(GameSounds.Cue.OK); showSettings = true },
+                onKeys = { GameSounds.play(GameSounds.Cue.OK); showKeys = true })
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val p = player
                 if (p == null) Waiting() else androidx.compose.animation.Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(150), label = "tab") { t ->
@@ -123,6 +125,7 @@ fun CompanionScreen(onLauncher: () -> Unit, startTab: String? = null, startSetti
         toast?.let { Notice(it) }
         // Shown at the main menu too: "MOD DIDN'T LOAD" arrives before any save is loaded.
         Feed(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = if (player != null) 70.dp else 16.dp))
+        if (showKeys) KeysAndMousePanel(onClose = { GameSounds.play(GameSounds.Cue.CANCEL); showKeys = false })
         if (showSettings) InGameSettings(onClose = { GameSounds.play(GameSounds.Cue.CANCEL); showSettings = false }) { toast = it }
         if (walkthrough && player != null) Walkthrough {
             walkthrough = false
@@ -139,7 +142,7 @@ private fun BoxScope.Notice(text: String) {
 }
 
 @Composable
-private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolean, onSelect: (Tab) -> Unit, onSettings: () -> Unit) {
+private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolean, onSelect: (Tab) -> Unit, onSettings: () -> Unit, onKeys: () -> Unit) {
     val haptic = rememberHaptics()
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -158,6 +161,8 @@ private fun TabStrip(tabs: List<Tab>, current: Tab, name: String, paused: Boolea
                 }
             }
             if (paused) SkyText("❚❚", 10.sp, Sky.Dim, 0.sp, modifier = Modifier.padding(start = 2.dp))
+            // Keyboard and mouse, for mod windows that ask for them (Community Shaders, Open Animation Replacer).
+            KeysIcon(Sky.Dim, Modifier.clickable(onClick = onKeys).padding(horizontal = 8.dp, vertical = 11.dp))
             SkyText("⚙", 16.sp, Sky.Dim, 0.sp, modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 9.dp))
         }
         Rule(Modifier.padding(horizontal = 8.dp))

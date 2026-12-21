@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the mod code's unit tests with plain Kotlin: no Android SDK, emulator or Gradle build needed, about a minute.
-# Covers lists, downloads, installing, updates, collections and Nexus names. Screens only compile in the GitHub build.
+# Covers lists, downloads, installing, updates, collections, Nexus names and the bottom keyboard and mouse rules. Screens only compile in the GitHub build.
 # Uses the Kotlin compiler and JUnit that ship with Gradle 8. GRADLE_LIB=/path/to/gradle/lib picks another one.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -32,8 +32,8 @@ f = m[m.index('    fun parseNexusName('):]
 f = f[:f.index('\n    }\n') + 7]
 open(sys.argv[3] + '/ModManager.kt', 'w').write('package com.skyrimayn\ninternal object ModManager {\n    const val ROOT = "<root>/"\n' + f + '}\n')
 P
-tests=("$T"/LinkedListTest.kt "$T"/Mj*Test.kt "$T"/Nx*Test.kt "$T"/NexusNamesTest.kt)
+tests=("$T"/LinkedListTest.kt "$T"/Mj*Test.kt "$T"/Nx*Test.kt "$T"/NexusNamesTest.kt "$T"/KeysPadTest.kt)
 java -Xmx3g -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn -no-stdlib -no-reflect -cp "$libs" -d "$out/classes" \
-    tools/modjack/stubs/*.kt "$out"/*.kt "$M/FomodEnvironment.kt" "$S/LinkedList.kt" "$S/ListFixes.kt" "$S"/Mj*.kt "$S/NxCollection.kt" "$S/NexusNames.kt" "${tests[@]}"
+    tools/modjack/stubs/*.kt "$out"/*.kt "$M/FomodEnvironment.kt" "$S/LinkedList.kt" "$S/ListFixes.kt" "$S"/Mj*.kt "$S/NxCollection.kt" "$S/NexusNames.kt" "$S/KeysPad.kt" "${tests[@]}"
 names=(); for t in "${tests[@]}"; do names+=("com.skyrimayn.$(basename "$t" .kt)"); done
 java -cp "$out/classes:$libs" org.junit.runner.JUnitCore "${names[@]}"

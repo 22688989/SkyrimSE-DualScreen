@@ -161,6 +161,21 @@ Commands that can't simply be undone need a second tap. Save before using any of
 
 The app presses the keys a player would, so it can't see whether the console really opened. If nothing happens, use OPEN CONSOLE and look at the top screen.
 
+## Keyboard and mouse
+
+Some mods open a window of their own that wants a keyboard and mouse, such as Community Shaders' menu or Open Animation Replacer's editor. The small keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE. It's there from the moment the game starts, before a save is loaded. The game keeps running underneath.
+
+| Part | What it does |
+|---|---|
+| Keys | Esc, F1 to F12, the console key, Tab, Insert, Home, Page Up, Delete, End, Page Down, Backspace, Space, Enter, numpad * and the arrows. A key is down for as long as your finger is on it |
+| SHIFT, CTRL, ALT | One tap holds it for the next key, two taps keep it down, a third lets go |
+| TYPE | Opens the keyboard and types the text into the game |
+| TOUCHPAD | Drag to move the pointer, tap to click |
+| SCROLL | Drag up or down for the mouse wheel |
+| LEFT CLICK, RIGHT CLICK | Down while held. Hold LEFT CLICK and drag on the pad to drag |
+
+Which key opens a mod's window is in that mod's description. Community Shaders: End opens its menu, Esc skips building its shaders at the start, and numpad * switches all its effects on or off. A real keyboard and mouse connected to the Thor by USB or Bluetooth should work too; the engine passes them to the game, but that isn't tested on a Thor yet.
+
 ## Lists checked for 1.7.104
 
 Sizes are from Wabbajack's gallery, December 2026, and are the most a list needs.
@@ -207,6 +222,7 @@ The full test list is in the [project plan](modjack-plan.md).
 | A Dragonborn's Fate | Installs and reaches the intro (December 20, 2026). The base profile loads its four plugins. Extended loads, but without SKSE, which is fixed in code and not tested yet. Longer play and saving aren't confirmed yet |
 | Capitals with the on-screen keyboard | Fixed in code, not tested yet |
 | Console tab | Not tested yet |
+| Keyboard and mouse panel | Not tested yet |
 | Installing SKSE from setup or the launcher | Installs (December 20, 2026). Its name was shown wrong, which is fixed in code and not tested yet |
 | List details on the top screen | Not tested yet |
 | Nexus collections | Not tested yet |

@@ -67,6 +67,7 @@ After you've signed in to Steam once, you can also play offline. The app checks 
 - **Dim with game light** (⚙, on by default): the bottom screen darkens in dark places so it doesn't glare at night or in dungeons.
 - **Back:** in game, Back opens the companion's ⚙; press it twice quickly to leave the game (both screens) and come back to it later exactly where you were. **Quit App** in the bottom launcher closes everything.
 - **Something wrong?** **Report a Problem** (launcher or ⚙) saves a log bundle to `Download/` and opens a pre-filled GitHub issue to attach it to. Passwords and sign-ins are stripped from the logs.
+- **Keyboard and mouse:** the small keyboard button next to ⚙ on the bottom screen opens keys (Esc, F1 to F12, End, arrows and more), a touchpad and mouse buttons, for mod windows that want them, such as Community Shaders' menu or Open Animation Replacer's editor. A real keyboard and mouse connected by USB or Bluetooth should work too (not tested on a Thor yet).
 - **Mods:** Skyrim's own menu only lists Creations. Your mods are in the launcher's Mod Manager, and in ⚙ › "Mods loaded by the game".
 
 ## ModJack for Android: Wabbajack lists and Nexus collections (this fork, experimental)
