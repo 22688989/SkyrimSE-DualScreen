@@ -93,6 +93,10 @@ One problem per session and commit. Add a test for it where the code can be test
 2. Keizaal, a mid-sized Wabbajack list (about 39 GB download, 43 GB installed).
 3. Tuxborn Low Only (140 GB download, 219 GB installed). Expect trouble: it uses Community Shaders, and the README warns that lighting overhauls can stop Skyrim from starting.
 
+### 3b. Newer GameNative parts
+
+The owner chose: first finish the tests on `39c8adc` with the current parts (GameNative v1.4.0, FEX 2610-gn-5, Turnip T30, DXVK 2.6.1-gplasync). After that, try newer parts one at a time, each in its own build and Thor test: FEX 2611-gn-6 first, then a newer Turnip (Gen8 V38 or v27.0.0-R1), then DXVK 3.1.1, which has no gplasync. Keep a part only if mods still work as before. A full merge of GameNative v1.4.2 isn't planned.
+
 ### 4. Clean up and merge into the fork's `main`
 
 When stage 1 works, and the owner says so:
@@ -107,6 +111,8 @@ When stage 1 works, and the owner says so:
 The owner decided: when all tests pass, offer the whole of it to Plus-Cloud. If they don't answer within 30 days, the app is spun off under a new name, in a new public repository that also publishes the APK, so updates don't wait for the original project.
 
 Open before the spin-off: rule 2 forbids publishing the APK, because it packs GameNative libraries marked "Proprietary, all rights reserved". The original app does publish its APK on its releases page. Publishing ours needs GameNative's permission for those libraries, or a build without them. Ask the owner before changing rule 2.
+
+What was found on Dec 21, 2026: Plus-Cloud's README sends players to its Releases page for the APK, but neither its README, docs nor notices mention a permission from GameNative. GameNative's README and CONTRIBUTING don't grant one either. CONTRIBUTING says public forks stay under the published licence "unless maintainers separately grant extra rights". GameNative takes questions only on its Discord (GitHub issues close themselves), and its notices name Utkarsh Dalal there as the contact. Still closed on GameNative's master: `libredirect.so` (needed on Android 15 and later for most games), `libsteambootstrap.so`, `libkgslshim.so` and the launcher helpers (`steamhost` and others). `libgamenative_drm.so` became GPL-3.0 after v1.4.0. The owner asks GameNative for written permission; until then rule 2 stands.
 
 Steps for the offer:
 
@@ -161,5 +167,5 @@ Fill in the result and date after each one.
 ## Open questions for the owner
 
 1. Is the `FORK_KEYSTORE.txt` file saved somewhere safe outside the chat? GitHub can't show a stored secret again, and without the key every later build needs an uninstall.
-2. Which Nexus collection should be tested? Immersive & Adult was asked about, see step 3.
+2. Which Nexus collection should be tested? The owner wants one with OStim and controller support. Immersive & Adult fits best (see step 3): its Pandora and BodySlide outputs come prebuilt, and its author says it works with a gamepad but hotkeys have to be rebound by the player. GTS CBC OSTIM +++ describes gamepad controls, but sits on Gate To Sovngarde (58 GB) plus a second collection and needs Pandora and ESLifier run by hand on a PC, which ModJack can't do.
 3. Should this go to Plus-Cloud at all, and as one piece or in parts?
