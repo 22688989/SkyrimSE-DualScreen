@@ -112,7 +112,7 @@ The owner decided: when all tests pass, offer the whole of it to Plus-Cloud. If 
 
 Open before the spin-off: rule 2 forbids publishing the APK, because it packs GameNative libraries marked "Proprietary, all rights reserved". The original app does publish its APK on its releases page. Publishing ours needs GameNative's permission for those libraries, or a build without them. Ask the owner before changing rule 2.
 
-What was found on Dec 21, 2026: Plus-Cloud's README sends players to its Releases page for the APK, but neither its README, docs nor notices mention a permission from GameNative. GameNative's README and CONTRIBUTING don't grant one either. CONTRIBUTING says public forks stay under the published licence "unless maintainers separately grant extra rights". GameNative takes questions only on its Discord (GitHub issues close themselves), and its notices name Utkarsh Dalal there as the contact. Still closed on GameNative's master: `libredirect.so` (needed on Android 15 and later for most games), `libsteambootstrap.so`, `libkgslshim.so` and the launcher helpers (`steamhost` and others). `libgamenative_drm.so` became GPL-3.0 after v1.4.0. The owner asks GameNative for written permission; until then rule 2 stands.
+What was found on Dec 21, 2026: Plus-Cloud's README sends players to its Releases page for the APK, but neither its README, docs nor notices mention a permission from GameNative. GameNative's README and CONTRIBUTING don't grant one either. CONTRIBUTING says public forks stay under the published licence "unless maintainers separately grant extra rights". GameNative takes questions only on its Discord (GitHub issues close themselves), and its notices name Utkarsh Dalal there as the contact. Still closed on GameNative's master: `libredirect.so` (needed on Android 15 and later for most games), `libsteambootstrap.so`, `libkgslshim.so` and the launcher helpers (`steamhost` and others). `libgamenative_drm.so` became GPL-3.0 after v1.4.0. The owner has messaged GameNative's maintainer for written permission and is waiting for an answer. Until then rule 2 stands.
 
 Steps for the offer:
 
@@ -141,7 +141,7 @@ Fill in the result and date after each one.
 | 12 | REPAIR | Finishes and the list still plays | |
 | 13 | Profile change | The other profile's mods load in a new game | |
 | 14 | List off | SWITCH LIST OFF brings back unmodded Skyrim | |
-| 15 | Nexus collection | Installs, shows its notes, starts | |
+| 15 | Nexus collection: Immersive & Adult | Installs, shows its notes, starts. OStim scenes play, SKSE plugins it needs aren't switched off, and its hotkeys can be reached or rebound with the Thor's controls | |
 | 16 | List update | Only changed files download | |
 | 17 | Keizaal | Installs and starts | |
 | 18 | Tuxborn Low Only | Installs and starts | |
@@ -167,5 +167,5 @@ Fill in the result and date after each one.
 ## Open questions for the owner
 
 1. Is the `FORK_KEYSTORE.txt` file saved somewhere safe outside the chat? GitHub can't show a stored secret again, and without the key every later build needs an uninstall.
-2. Which Nexus collection should be tested? The owner wants one with OStim and controller support. Immersive & Adult fits best (see step 3): its Pandora and BodySlide outputs come prebuilt, and its author says it works with a gamepad but hotkeys have to be rebound by the player. GTS CBC OSTIM +++ describes gamepad controls, but sits on Gate To Sovngarde (58 GB) plus a second collection and needs Pandora and ESLifier run by hand on a PC, which ModJack can't do.
+2. Decided: the Nexus collection to test is Immersive & Adult, after the A Dragonborn's Fate tests. The owner wanted one with OStim and controller support. Immersive & Adult fits best (see step 3): its Pandora and BodySlide outputs come prebuilt, and its author says it works with a gamepad but hotkeys have to be rebound by the player. GTS CBC OSTIM +++ describes gamepad controls, but sits on Gate To Sovngarde (58 GB) plus a second collection and needs Pandora and ESLifier run by hand on a PC, which ModJack can't do.
 3. Should this go to Plus-Cloud at all, and as one piece or in parts?
