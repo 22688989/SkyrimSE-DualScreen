@@ -38,6 +38,9 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+      # The secrets plugin reads local.properties, which is git-ignored; the build stops without one.
+      - name: Create local.properties
+        run: touch local.properties
       - name: Run unit tests
         run: ./gradlew :app:testModernDebugUnitTest --continue -Dorg.gradle.jvmargs=-Xmx6g
       - name: Upload test reports
