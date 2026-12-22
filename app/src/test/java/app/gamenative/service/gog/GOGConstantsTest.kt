@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import app.gamenative.LinuxOnly
 import app.gamenative.PrefManager
 import java.io.File
 import kotlinx.coroutines.flow.flowOf
@@ -40,12 +41,14 @@ class GOGConstantsTest {
 
     @Test
     fun testGetGameInstallPath_pathStructure() {
+        LinuxOnly.assume()
         val path = GOGConstants.getGameInstallPath("Another Game 2026")
         assertEquals(path, "/tmp/internal/GOG/games/common/Another Game 2026")
     }
 
     @Test
     fun testSanitizationSpecialChars() {
+        LinuxOnly.assume()
         val path = GOGConstants.getGameInstallPath("G%ame@With^Special*Chars")
         assertEquals(path, "/tmp/internal/GOG/games/common/GameWithSpecialChars")
     }

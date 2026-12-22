@@ -63,7 +63,7 @@ object Achievements {
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("achievements", Dispatchers.IO)
     private var ctx: Context? = null
     private const val PREFS = "achievements"
     private const val KEY = "list"

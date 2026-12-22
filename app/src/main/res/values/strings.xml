@@ -1638,6 +1638,8 @@
     <string name="main_pending_upload_title">Pending Upload</string>
     <string name="main_pending_upload_message">You played %1$s on the device %2$s (%3$s), and that save is not yet in the cloud. (upload not started)\nYou can still play this game, but that may create a conflict when your previous game progress successfully uploads.</string>
     <string name="main_app_session_suspended">App session suspended. Please restart app.</string>
+    <string name="main_app_session_suspended_title">Skyrim is paused elsewhere</string>
+    <string name="main_app_session_suspended_play">Steam says %1$s is still open but paused on %2$s (%3$s), so the progress from that session isn\'t in the cloud yet. This happens when the game was left open while the device slept and then got closed, or when it\'s paused on another PC or handheld.\nYou can play anyway: that session is closed on Steam, and anything it didn\'t save is lost.</string>
     <string name="main_pending_operation_none">Received pending remote operations whose operation was \'none\'. Please restart app.</string>
     <string name="main_multiple_pending_operations_message">This game was recently played on another device, and progress from that session hasn\'t been uploaded to the cloud yet.\nIf you play anyway, any game running on that device will be closed, and its un-uploaded progress may be permanently lost.</string>
 

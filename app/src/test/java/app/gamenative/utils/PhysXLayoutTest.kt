@@ -1,5 +1,6 @@
 package app.gamenative.utils
 
+import app.gamenative.LinuxOnly
 import app.gamenative.data.GameSource
 import com.winlator.container.Container
 import com.winlator.core.WineRegistryEditor
@@ -112,6 +113,7 @@ class PhysXLayoutTest {
 
     @Test
     fun candidateInstallers_includePlanAndUnrealInstallersForStoreGames() {
+        LinuxOnly.assume()
         touch("_CommonRedist/vcredist/2019/VC_redist.x64.exe")
         touch("Engine/Extras/Redist/en-us/UE4PrereqSetup_x64.exe")
         touch("_CommonRedist/PhysX/PhysX_9.23.1019_SystemSoftware.exe")
@@ -131,6 +133,7 @@ class PhysXLayoutTest {
 
     @Test
     fun applyForLaunch_enablesPhysxComponent() {
+        LinuxOnly.assume()
         touch("_CommonRedist/PhysX/PhysX_9.23.1019_SystemSoftware.exe")
         every { container.winComponents } returns "direct3d=1,vcrun2010=1"
 
@@ -169,6 +172,7 @@ class PhysXLayoutTest {
 
     @Test
     fun applyRegistry_writesBothRegistryViews() {
+        LinuxOnly.assume()
         PhysXLayout.applyRegistry(systemReg, true)
 
         WineRegistryEditor(systemReg).use { editor ->
@@ -208,6 +212,7 @@ class PhysXLayoutTest {
 
     @Test
     fun setWinComponentRegistryKeys_routesPhysxToLayout() {
+        LinuxOnly.assume()
         WineUtils.setWinComponentRegistryKeys(systemReg, PhysXLayout.COMPONENT, true, false)
 
         WineRegistryEditor(systemReg).use { editor ->

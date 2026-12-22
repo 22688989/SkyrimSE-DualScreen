@@ -1,5 +1,6 @@
 package app.gamenative.utils
 
+import app.gamenative.LinuxOnly
 import app.gamenative.gamefixes.CabArchive
 import com.winlator.container.Container
 import com.winlator.core.WineRegistryEditor
@@ -687,6 +688,7 @@ class RedistInstallerExtractorTest {
 
     @Test
     fun recordVcRuntimeUsesOnlyThePlacedDlls() {
+        LinuxOnly.assume()
         RedistInstallerExtractor.clearCache()
         val prefixDir = temporary.newFolder("prefix")
         val systemReg = File(prefixDir, "system.reg").apply { writeText("WINE REGISTRY Version 2\n\n") }

@@ -67,6 +67,9 @@ class PluviaApp : SplitCompatApplication() {
         super.onCreate()
         instance = this
 
+        // First, so a crash anywhere below (native libraries, logging) is still recorded and explained on the next start.
+        CrashHandler.initialize(this)
+
         preloadSystemLibraries()
 
         // Allows to find resource streams not closed within GameNative and JavaSteam
@@ -84,9 +87,6 @@ class PluviaApp : SplitCompatApplication() {
         }
 
         NetworkMonitor.init(this)
-
-        // Init our custom crash handler.
-        CrashHandler.initialize(this)
 
         // Android's record of why the last process died, then any debug run it never finished.
         DebugReportUtils.recovery = appScope.async {

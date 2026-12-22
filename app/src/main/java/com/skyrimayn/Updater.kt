@@ -44,7 +44,7 @@ object Updater {
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("the updater", Dispatchers.IO)
     private val http by lazy { OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build() }
 
     /** Checks GitHub (at most once an hour unless [force]; GitHub allows 60 unauthenticated checks an hour). */

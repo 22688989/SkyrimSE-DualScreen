@@ -3,6 +3,7 @@ package app.gamenative.utils
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.gamenative.LinuxOnly
 import app.gamenative.data.ConfigInfo
 import app.gamenative.data.SaveFilePattern
 import app.gamenative.data.SteamApp
@@ -229,6 +230,7 @@ class SteamUtilsFileSearchTest {
 
     @Test
     fun restoreOriginalExecutable_findsAndRestoresOriginalExe() {
+        LinuxOnly.assume()
         // Set up dosdevices path
         val imageFs = ImageFs.find(context)
         val dosDevicesPath = File(imageFs.wineprefix, "dosdevices/a:")
@@ -258,6 +260,7 @@ class SteamUtilsFileSearchTest {
 
     @Test
     fun restoreOriginalExecutable_respectsMaxDepth() {
+        LinuxOnly.assume()
         // Set up dosdevices path
         val imageFs = ImageFs.find(context)
         val dosDevicesPath = File(imageFs.wineprefix, "dosdevices/a:")
@@ -549,6 +552,7 @@ class SteamUtilsFileSearchTest {
 
     @Test
     fun testReplaceSteamClientDll_sequence_replacesAndRestoresCorrectly() = runBlocking {
+        LinuxOnly.assume()
         // Step 1: Initial Setup - Create fake steam app structure
         val originalDllContent = "original steam_api64.dll content"
         val binDir = File(appDir, "bin")
@@ -789,6 +793,7 @@ class SteamUtilsFileSearchTest {
 
     @Test
     fun testReplaceSteamClientDll_restoreSteamApi_sequence() = runBlocking {
+        LinuxOnly.assume()
         // Step 1: Initial Setup - Create fake steam app structure
         val originalDllContent = "original steam_api64.dll content"
         val binDir = File(appDir, "bin")
@@ -981,6 +986,7 @@ class SteamUtilsFileSearchTest {
 
     @Test
     fun testReplaceSteamApi_restoreSteamApi_sequence() = runBlocking {
+        LinuxOnly.assume()
         // Step 1: Initial Setup - Create fake steam app structure
         val originalDllContent = "original steam_api64.dll content"
         val binDir = File(appDir, "bin")

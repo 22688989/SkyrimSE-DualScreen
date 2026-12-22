@@ -62,6 +62,14 @@ object SkyrimIni {
         if (ini.exists()) set(ini, "General", mapOf("sIntroSequence" to ""))
     }
 
+    /** Skyrim.ini's sLanguage, so the game loads the text and voices of the language its files are in (#18). */
+    fun setLanguage(containerRoot: File, steamLanguage: String) {
+        val ini = File(myGamesDir(containerRoot), "Skyrim.ini")
+        if (!ini.exists()) return
+        val word = if (steamLanguage == "schinese") "CHINESE" else steamLanguage.uppercase()
+        set(ini, "General", mapOf("sLanguage" to word))
+    }
+
     /**
      * "Thor": Low as the base, plus what looks better for no measurable cost. Measured on the Thor at 720p:
      * it is GPU-bound, and the CPU (translating x86) is close behind, so these stay as Low:

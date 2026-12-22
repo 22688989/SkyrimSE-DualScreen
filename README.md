@@ -34,19 +34,18 @@ Nothing from Skyrim is included. The game files, the map and the icons all come 
 
 ## Install
 
-1. Get your `Skyrim Special Edition` folder (the one with `SkyrimSE.exe` and `Data`) onto the Thor. Either way works:
-   - **From your PC (easiest):** copy `Steam/steamapps/common/Skyrim Special Edition` to the Thor, for example to `Internal storage/SkyrimSE-DualScreen/Skyrim Special Edition`.
-   - **On the Thor:** download Skyrim SE with a Steam app such as GameNative or GameHub, set to save games in a folder you can open (internal storage or SD card, not the app's private storage). Then choose that folder in step 3.
+1. Download the latest `SkyrimSE-DualScreen-x.y.z.apk` from **Releases** and install it.
+2. Open the app (pick your language at the top right) and follow the three steps:
+   1. allow file access;
+   2. your game, one of:
+      - **Download from Steam (no PC needed):** tap DOWNLOAD FROM STEAM, pick the Thor's storage or the SD card, and sign in. Skyrim (about 16 GB, plus the Anniversary Upgrade if you own it) downloads from your own account into a `SkyrimSE-DualScreen` folder. You can leave the app while it downloads, and pause and resume it.
+      - **Use a copy you have:** tap SELECT FOLDER and choose your `Skyrim Special Edition` folder (the one with `SkyrimSE.exe` and `Data`), copied from your PC's `Steam/steamapps/common` or downloaded with a Steam app such as GameNative or GameHub to a folder you can open.
+   3. sign in to Steam.
 
    It has to be the current Steam version, 1.7.104. The app checks this and tells you if it isn't.
 
-   **Copy a clean Skyrim folder.** Mods already in the folder from your PC will load, but they skip the faster boot and the Mod Manager can't remove them. Install mods inside the app instead, and remove any ENB or ReShade files (`d3d11.dll`, `dxgi.dll`).
-2. Download the latest `SkyrimSE-DualScreen-x.y.z.apk` from **Releases** and install it.
-3. Open the app (pick your language at the top right) and follow the three steps:
-   1. allow file access;
-   2. choose the `Skyrim Special Edition` folder;
-   3. sign in to Steam.
-4. Press **Play**. The bottom-screen companion works straight away; nothing else to install.
+   **Use a clean Skyrim folder.** Mods already in the folder from your PC will load, but they skip the faster boot and the Mod Manager can't remove them. Install mods inside the app instead, and remove any ENB or ReShade files (`d3d11.dll`, `dxgi.dll`).
+3. Press **Play**. The bottom-screen companion works straight away; nothing else to install.
 
 The first time, the app downloads its game engine (needs Wi-Fi and about 3 GB free) in the background while you do the steps above. The very first Play then sets up Wine for Skyrim, which takes a minute or two; later launches reach the menu in under a minute, and the loading screen shows each step. Expect a little stutter for the first few minutes of play while the shader cache fills.
 

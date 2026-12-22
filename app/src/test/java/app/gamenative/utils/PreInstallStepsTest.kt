@@ -1,5 +1,6 @@
 package app.gamenative.utils
 
+import app.gamenative.LinuxOnly
 import app.gamenative.data.GameSource
 import app.gamenative.enums.Marker
 import com.winlator.container.Container
@@ -68,6 +69,7 @@ class PreInstallStepsTest {
 
     @Test
     fun getPreInstallCommands_buildsWrappedGuestCommand_forDetectedInstallerStep() {
+        LinuxOnly.assume()
         File(gameDir, "UbisoftConnectInstaller.exe").writeText("dummy")
 
         val result = PreInstallSteps.getPreInstallCommands(
@@ -90,6 +92,7 @@ class PreInstallStepsTest {
 
     @Test
     fun getPreInstallCommands_resetsMarkers_whenContainerVariantChanged() {
+        LinuxOnly.assume()
         File(gameDir, "UbisoftConnectInstaller.exe").writeText("dummy")
         MarkerUtils.addMarker(gameDir.absolutePath, Marker.UBISOFT_CONNECT_INSTALLED)
 
@@ -115,6 +118,7 @@ class PreInstallStepsTest {
 
     @Test
     fun markStepDone_createsSelectedMarkerFile() {
+        LinuxOnly.assume()
         PreInstallSteps.markStepDone(container, Marker.OPENAL_INSTALLED)
 
         assertTrue(File(gameDir, Marker.OPENAL_INSTALLED.fileName).exists())
@@ -122,6 +126,7 @@ class PreInstallStepsTest {
 
     @Test
     fun markAllDone_createsAllPreInstallMarkerFiles() {
+        LinuxOnly.assume()
         PreInstallSteps.markAllDone(container)
 
         val expectedMarkers = listOf(

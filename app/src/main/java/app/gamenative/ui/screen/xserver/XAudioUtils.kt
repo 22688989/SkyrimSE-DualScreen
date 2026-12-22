@@ -10,7 +10,6 @@ import app.gamenative.service.epic.EpicService
 import app.gamenative.service.gog.GOGService
 import app.gamenative.utils.ContainerUtils
 import app.gamenative.utils.CustomGameScanner
-import app.gamenative.utils.FileUtils
 import com.winlator.xenvironment.ImageFs
 import com.winlator.xenvironment.components.GuestProgramLauncherComponent
 import timber.log.Timber
@@ -20,6 +19,28 @@ import java.nio.file.StandardCopyOption
 
 object XAudioUtils {
     const val BATCH_SUCCESS_CHECK = "__GN_XAUDIO_EXTRACT_OK__"
+
+    /**
+     * DXSETUP.exe within 5 folders of the game, or null. Skips a game's Data folder (a modded Skyrim has tens of
+     * thousands of files there and never a redistributable) and logs one line, not one per file checked.
+     */
+    internal fun findDxSetup(appDir: File, maxDepth: Int = 5): File? {
+        var checked = 0
+        fun walk(dir: File, depth: Int): File? {
+            val entries = dir.listFiles() ?: return null
+            entries.firstOrNull { it.isFile && it.name.equals("DXSETUP.exe", true) }?.let { return it }
+            checked += entries.size
+            if (depth >= maxDepth) return null
+            for (d in entries) {
+                if (!d.isDirectory || d.name.equals("Data", true) || Files.isSymbolicLink(d.toPath())) continue
+                walk(d, depth + 1)?.let { return it }
+            }
+            return null
+        }
+        val found = walk(appDir, 1)
+        Timber.tag("XAudioUtils").i("DXSETUP.exe search in %s: %s (%d entries checked)", appDir.name, found?.path ?: "not found", checked)
+        return found
+    }
 
     /**
      * Replace DLLs from DirectX Redistributable
@@ -60,14 +81,9 @@ object XAudioUtils {
         // Check the common path first, otherwise scan the game dir for DXSETUP.exe
         var directXDir = File(appDirPath, "_CommonRedist/DirectX")
         if (!directXDir.exists()) {
-            val dxSetupFile = FileUtils.findFilesRecursive(
-                rootPath = appDir.toPath(),
-                pattern = "DXSETUP.exe",
-                maxDepth = 5,
-            ).findFirst().orElse(null)
-
+            val dxSetupFile = findDxSetup(appDir)
             if (dxSetupFile != null) {
-                directXDir = dxSetupFile.parent.toFile()
+                directXDir = dxSetupFile.parentFile
             }
         }
 

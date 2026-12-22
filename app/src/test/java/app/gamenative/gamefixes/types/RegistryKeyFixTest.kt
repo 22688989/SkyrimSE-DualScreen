@@ -2,6 +2,7 @@ package app.gamenative.gamefixes
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.gamenative.LinuxOnly
 import com.winlator.container.Container
 import com.winlator.core.WineRegistryEditor
 import com.winlator.xenvironment.ImageFs
@@ -66,6 +67,7 @@ class RegistryKeyFixTest {
 
     @Test
     fun apply_writesMissingValues_andResolvesInstallPathPlaceholder() {
+        LinuxOnly.assume()
         if (!systemRegFile.exists()) {
             systemRegFile.writeText("REGEDIT4\n")
         }
@@ -90,6 +92,7 @@ class RegistryKeyFixTest {
 
     @Test
     fun apply_keepsExistingRegistryValue_andDoesNotOverwrite() {
+        LinuxOnly.assume()
         if (!systemRegFile.exists()) {
             systemRegFile.writeText("REGEDIT4\n")
         }

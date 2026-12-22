@@ -65,7 +65,7 @@ object Link {
     private const val KEY_PATH = "path"
     const val DEFAULT_PATH = "/storage/emulated/0/Download/SkyrimAYN/state.bin"
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("the companion link", Dispatchers.IO)
     private var job: Job? = null
     private val _state = MutableStateFlow(LinkSnapshot())
     val state: StateFlow<LinkSnapshot> = _state

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- **No PC needed: download Skyrim from Steam in the app.** At the "Your game" step, tap DOWNLOAD FROM STEAM, pick the Thor's storage or the SD card, and sign in to Steam. Skyrim Special Edition downloads from your own account (with the Anniversary Upgrade if you own it) into a `SkyrimSE-DualScreen` folder, so reinstalling the app doesn't mean downloading it again. It carries on if you leave the app, can be paused and resumed, and checks for space before it starts.
+- **Running out of space no longer loops.** Setup checks for free space before every part it still has to download, not only the first. If the Thor runs out partway, Play now stops and says how much to free, instead of retrying the install over and over until Android says the app isn't responding. Play also stops with a clear message when there isn't room left for saves.
+- **Errors explain themselves instead of closing the app.** If something unexpected goes wrong in the background (a mod install, Steam, the companion), the app stays open and says what happened, with SEND REPORT. If the app does crash, the next time you open it, it says why (out of space, out of memory, file access switched off…) and what to do, and the report includes the crash.
+- **Helper DLLs aren't mistaken for old mods.** 1.0.7 switched off any DLL in SKSE/Plugins that wasn't an SKSE plugin, such as Crash Logger's msdia140.dll, which broke Crash Logger. Only real SKSE plugins made for an older Skyrim are caught now.
+- **Imported load orders stick.** After IMPORT FROM PC or a Nexus mod list, the list's plugin order and which plugins are on now apply straight away, and plugins still downloading keep their place.
+- **AUTO SORT puts .esl files with the masters**, where the game loads them.
+- **Skyrim starts in your copy's language** (#18). The app always told Steam and Skyrim to use English, so a Spanish (or German, French…) copy came up in English. It now reads the language from your game files.
+- **"Sync error: App session suspended" explained.** Steam thinks Skyrim is still open and paused somewhere (often the Thor slept with the game open and the app got closed). Instead of a dead end, the app now says so and offers Play anyway.
+- Much shorter logs on first launch with a big modded game.
+
 ## 1.0.7
 
 - **SSE Engine Fixes picks the right file** (#15). Its main file only goes up to Skyrim 1.6.1170, and on 1.7.104 Skyrim quit at start with "failed to find offset for address library id". The app now takes the 7.0.21 beta made for Skyrim 1.7 and marks it RECOMMENDED FOR YOUR GAME. The same goes for any mod with a file named for Skyrim 1.7, even when it's posted as a beta or optional file.

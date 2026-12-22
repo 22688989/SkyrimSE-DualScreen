@@ -18,7 +18,7 @@ object NotificationFeed {
 
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
     val notes: StateFlow<List<Note>> = _notes
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = AppErrors.scope("notifications", Dispatchers.Default)
     private var started = false
     private var nextId = 0L
 

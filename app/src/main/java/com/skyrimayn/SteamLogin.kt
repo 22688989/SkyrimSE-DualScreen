@@ -36,7 +36,7 @@ sealed interface LoginUi {
  * The session is remembered, so this is needed once per device.
  */
 object SteamLogin {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("Steam sign-in", Dispatchers.IO)
     private val _ui = MutableStateFlow<LoginUi>(LoginUi.Ready(null))
     val ui: StateFlow<LoginUi> = _ui
     private val codes = Channel<String>(Channel.CONFLATED)

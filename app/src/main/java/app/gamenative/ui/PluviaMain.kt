@@ -3316,14 +3316,22 @@ fun preLaunchApp(
                         }
 
                         ECloudPendingRemoteOperation.k_ECloudPendingRemoteOperationAppSessionSuspended -> {
-                            // I don't know what this means, yet
+                            // The game is open but suspended (paused) in another Steam session: usually the Thor slept
+                            // with Skyrim open and the app was closed, or it's paused on a PC/handheld. Steam's own
+                            // client offers to play anyway, which ends that session; a dead-end "restart" didn't help.
                             setMessageDialogState(
                                 MessageDialogState(
                                     visible = true,
-                                    type = DialogType.APP_SESSION_SUSPENDED,
-                                    title = context.getString(R.string.sync_error_title),
-                                    message = context.getString(R.string.main_app_session_suspended),
-                                    dismissBtnText = context.getString(R.string.ok),
+                                    type = DialogType.APP_SESSION_ACTIVE,
+                                    title = context.getString(R.string.main_app_session_suspended_title),
+                                    message = context.getString(
+                                        R.string.main_app_session_suspended_play,
+                                        gameName,
+                                        pro.machineName,
+                                        dateStr,
+                                    ),
+                                    confirmBtnText = context.getString(R.string.main_play_anyway),
+                                    dismissBtnText = context.getString(R.string.cancel),
                                 ),
                             )
                         }

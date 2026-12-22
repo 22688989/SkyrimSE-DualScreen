@@ -6,7 +6,8 @@ import java.io.RandomAccessFile
 /**
  * SKSE plugins built for an older Skyrim, found by reading the DLL itself (what SKSE reads), whatever the Nexus file
  * or installer option was called:
- *  - no `SKSEPlugin_Version` export: a build for Skyrim 1.5.97 or older. SKSE skips it ("no version data").
+ *  - no `SKSEPlugin_Version` export but SKSE's old `SKSEPlugin_Query`/`SKSEPlugin_Load`: a build for Skyrim 1.5.97
+ *    or older. SKSE skips it ("no version data"). DLLs with neither are helper libraries, not plugins.
  *  - SSE Engine Fixes built for 1.6.1170 (7.0.20 and older): SKSE loads it, but Skyrim 1.7.99+ changed the Address
  *    Library format and it quits Skyrim with "failed to find offset for address library id". 1.7 needs 7.0.21+.
  * Engine Fixes is the dangerous one either way: its Part 2 preloader loads EngineFixes.dll by itself, before SKSE
@@ -67,7 +68,9 @@ object SksePlugins {
     /** Unreadable or non-DLL files aren't judged (false). */
     fun isOldBuild(dll: File): Boolean {
         val info = read(dll) ?: return false
-        val v = info.version ?: return true
+        // No version data: an old SKSE plugin only if it has SKSE's old entry points. Helper DLLs that mods put
+        // here (Crash Logger's msdia140.dll) export neither, and SKSE leaves them alone.
+        val v = info.version ?: return "SKSEPlugin_Query" in info.exports || "SKSEPlugin_Load" in info.exports
         if (dll.name.equals(ENGINE_FIXES, true) || v.name.equals("EngineFixes", true)) {
             // Listed for nothing newer than 1.6.1170 and not marked for the 1.7.99+ Address Library: 7.0.20 and
             // older. (The 7.0.21 beta lists just 1.7.99, without the flag, and works on 1.7.104.)

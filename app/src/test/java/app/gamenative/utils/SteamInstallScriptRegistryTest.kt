@@ -1,5 +1,6 @@
 package app.gamenative.utils
 
+import app.gamenative.LinuxOnly
 import app.gamenative.utils.SteamInstallScriptRegistry.Entry
 import app.gamenative.utils.SteamInstallScriptRegistry.Hive
 import app.gamenative.utils.SteamInstallScriptRegistry.ValueType
@@ -151,6 +152,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun write_createsRegFilesAndStoresEachValueType() {
+        LinuxOnly.assume()
         val entries = SteamInstallScriptRegistry.parse(SPORE_SCRIPT, "A:\\")
 
         SteamInstallScriptRegistry.write(prefixDir, entries)
@@ -338,6 +340,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun parseRunProcessMarks_writesDwordsIntoBothViews() {
+        LinuxOnly.assume()
         val systemReg = File(prefixDir, "system.reg")
         systemReg.writeText("WINE REGISTRY Version 2\n\n")
         val entries = SteamInstallScriptRegistry.parseRunProcessMarks(
@@ -385,6 +388,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun applyRunProcessMarks_marksGameAndCommonRedistScriptsAndReappliesWhenScriptChanges() {
+        LinuxOnly.assume()
         val systemReg = File(prefixDir, "system.reg")
         systemReg.writeText("WINE REGISTRY Version 2\n\n")
         val gameDir = File(prefixDir, "game").apply { mkdirs() }
@@ -466,6 +470,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun writeRedistMarks_writesOnceAndStampsPrefix() {
+        LinuxOnly.assume()
         val systemReg = File(prefixDir, "system.reg")
         systemReg.writeText("WINE REGISTRY Version 2\n\n")
 
@@ -685,6 +690,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun raiseVcRuntimeVersion_writesEveryArchInBothViewsWithoutDowngrading() {
+        LinuxOnly.assume()
         val systemReg = File(prefixDir, "system.reg")
         systemReg.writeText("WINE REGISTRY Version 2\n\n")
         val runtimes = "Microsoft\\VisualStudio\\14.0\\VC\\Runtimes"
@@ -762,6 +768,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun applyRunProcessMarks_doesNotLowerAnExistingVersionValue() {
+        LinuxOnly.assume()
         val gameDir = File(prefixDir, "game").apply { mkdirs() }
         val script = File(gameDir, "installscript.vdf").apply {
             writeText(
@@ -800,6 +807,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun applyRunProcessMarks_reappliesWhenAStampedMarkIsMissing() {
+        LinuxOnly.assume()
         val gameDir = File(prefixDir, "game").apply { mkdirs() }
         val script = File(gameDir, "installscript.vdf").apply {
             writeText(runProcessScript("VCRedist", "HKLM\\Software\\Valve\\Steam\\Apps\\$APP_ID"))
@@ -821,6 +829,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun clearPrefixStamps_removesEveryMarkStampSoAFreshPrefixIsRemarked() {
+        LinuxOnly.assume()
         val systemReg = File(prefixDir, "system.reg")
         systemReg.writeText("WINE REGISTRY Version 2\n\n")
         assertTrue(SteamInstallScriptRegistry.writeRedistMarks(prefixDir))
@@ -1004,6 +1013,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun applyRunProcessMarks_keepsDwordsWithTheHighBitSet() {
+        LinuxOnly.assume()
         val gameDir = File(prefixDir, "game").apply { mkdirs() }
         val script = File(gameDir, "installscript.vdf").apply {
             writeText(runProcessScript("VCRedist", "HKLM\\Software\\Studio\\Game"))
@@ -1026,6 +1036,7 @@ class SteamInstallScriptRegistryTest {
 
     @Test
     fun applyRunProcessMarks_reappliesWhenAStampedMarkWasLoweredOrAUserMarkIsMissing() {
+        LinuxOnly.assume()
         val gameDir = File(prefixDir, "game").apply { mkdirs() }
         val script = File(gameDir, "installscript.vdf").apply {
             writeText(runProcessScript("VCRedist", "HKCU\\Software\\Studio\\Game"))

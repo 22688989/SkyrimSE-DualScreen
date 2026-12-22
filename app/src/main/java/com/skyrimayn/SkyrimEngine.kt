@@ -69,7 +69,7 @@ object SkyrimEngine {
             native.map { "$it=n,b" } + skipped.map { "$it=b" }).joinToString(";")
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("the game engine", Dispatchers.IO)
     private val _steam = MutableStateFlow(SteamState.STARTING)
     val steam: StateFlow<SteamState> = _steam
     private val _drivers = MutableStateFlow(listOf(SYSTEM_DRIVER))
@@ -440,6 +440,42 @@ object SkyrimEngine {
     private var prepJob: kotlinx.coroutines.Deferred<Boolean>? = null
     @Volatile private var prepared = false
 
+    /** Setup stopped because the Thor ran out of space: Play must not start Skyrim (it would retry the install forever). */
+    @Volatile var outOfSpace = false
+        private set
+
+    private class NoSpace(val need: Long, val free: Long) : java.io.IOException("not enough free space ($free of $need bytes)")
+
+    private const val GB = 1024L * 1024 * 1024
+    /** Room for one engine part (Proton is the biggest: ~1 GB unpacked) or the engine image's first install. */
+    private const val PART_SPACE = 1L * GB
+    private const val FIRST_INSTALL_SPACE = 3L * GB
+    /** What Skyrim needs to run: saves, shader caches and logs. Below this, saves can be cut off. */
+    const val PLAY_SPACE = 500L * 1024 * 1024
+    private const val NEARLY_FULL = 200L * 1024 * 1024
+
+    fun freeBytes(context: Context): Long = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
+
+    /** A failure caused by a full disk, anywhere in the cause chain (Java says "No space left on device", ENOSPC). */
+    internal fun isDiskFull(e: Throwable?): Boolean {
+        var t = e
+        var depth = 0
+        while (t != null && depth++ < 10) {
+            if (t is NoSpace) return true
+            val m = t.message.orEmpty()
+            if ("ENOSPC" in m || m.contains("No space left", ignoreCase = true)) return true
+            t = t.cause
+        }
+        return false
+    }
+
+    internal fun spaceMessage(need: Long, free: Long): String {
+        fun gb(b: Long) = String.format(java.util.Locale.US, "%.1f", b.toDouble() / GB)
+        val more = (need - free).coerceAtLeast(256L * 1024 * 1024)
+        return "Not enough free space on the Thor to finish setting up the game engine (${gb(free)} GB free). " +
+            "Free about ${gb(more)} GB more (videos, other games, old downloads), then press Play."
+    }
+
     /**
      * Downloads and installs everything the first Play needs (engine image, Proton, Steam client, graphics
      * pieces, DXVK) in the background from the moment the app opens, so setup hides the wait instead of an
@@ -451,27 +487,27 @@ object SkyrimEngine {
         val ctx = context.applicationContext
         return scope.async(Dispatchers.IO) {
             fun step(s: String, p: Float = -1f) { _prep.value = Prep(s, p) }
+            // Checked before every part that is actually missing, not only the first: running out midway left the
+            // engine half installed and Play retried the install in a loop.
+            fun needSpace(bytes: Long) { val f = freeBytes(ctx); if (f < bytes) throw NoSpace(bytes, f) }
+            outOfSpace = false
             try {
                 step("Preparing the game engine")
-                // The first install needs a few GB (engine, Proton, Wine prefix): say so instead of failing midway.
                 val engineReady = com.winlator.xenvironment.ImageFs.find(ctx).isValid
-                val free = android.os.StatFs(ctx.filesDir.path).availableBytes
-                if (!engineReady && free < 3L * 1024 * 1024 * 1024) {
-                    launchNotice.value = "Not enough free space on the Thor: the game engine needs about 3 GB the first time " +
-                        "(${free / (1024 * 1024)} MB free). Free some space, then open the app again."
-                    return@async false
-                }
+                if (!engineReady) needSpace(FIRST_INSTALL_SPACE)
                 patchEngineFiles(ctx)
                 val c = ContainerUtils.getOrCreateContainer(ctx, CONTAINER_ID)
                 applyRuntime(c); c.saveData()
                 val pct: (Float) -> Unit = { p -> _prep.value = _prep.value?.copy(progress = p.coerceIn(0f, 1f)) }
                 val sc = kotlinx.coroutines.CoroutineScope(Dispatchers.IO)
                 if (!SteamService.isImageFsInstallable(ctx, c.containerVariant)) {
+                    needSpace(PART_SPACE)
                     step("Downloading the game engine", 0f)
                     SteamService.downloadImageFs(onDownloadProgress = pct, parentScope = sc, variant = c.containerVariant, context = ctx).await()
                 }
                 for (f in listOf("steam.tzst", "steam-token.tzst", "experimental-drm-20260116.tzst", app.gamenative.ui.REAL_STEAM_CLIENT_ARCHIVE)) {
                     if (SteamService.isFileInstallable(ctx, f)) continue
+                    needSpace(PART_SPACE)
                     step("Downloading Steam support", 0f)
                     if (f == "steam.tzst") SteamService.downloadSteam(onDownloadProgress = pct, parentScope = sc, context = ctx).await()
                     else SteamService.downloadFile(onDownloadProgress = pct, parentScope = sc, context = ctx, fileName = f).await()
@@ -484,7 +520,11 @@ object SkyrimEngine {
                 for (r in app.gamenative.utils.BestConfigService.resolveMissingManifestInstallRequests(ctx, config, "exact_gpu_match")) {
                     val n = r.entry.name.lowercase()
                     step(when { "proton" in n || "wine" in n -> "Downloading Proton"; "dxvk" in n || "vkd3d" in n -> "Downloading DXVK"; else -> "Downloading engine parts" }, 0f)
-                    runCatching { app.gamenative.utils.ManifestInstaller.installManifestEntry(ctx, r.entry, r.isDriver, r.contentType, pct) }
+                    needSpace(PART_SPACE)
+                    val result = runCatching { app.gamenative.utils.ManifestInstaller.installManifestEntry(ctx, r.entry, r.isDriver, r.contentType, pct) }
+                    // Other failures are left for the engine's own pre-launch to retry; a full disk would only fail again.
+                    val failure = result.exceptionOrNull() ?: result.getOrNull()?.takeIf { !it.success }?.let { Exception(it.message) }
+                    if (failure != null && (isDiskFull(failure) || freeBytes(ctx) < NEARLY_FULL)) throw NoSpace(PART_SPACE, freeBytes(ctx))
                 }
                 app.gamenative.utils.LaunchDependencies().ensureLaunchDependencies(ctx, c, app.gamenative.data.GameSource.STEAM, STEAM_APP_ID,
                     { _ -> step("Downloading Steam support") }, pct)
@@ -497,7 +537,15 @@ object SkyrimEngine {
                 Timber.i("SkyrimAYN: engine prepared")
                 true
             } catch (e: Exception) {
-                Timber.w(e, "SkyrimAYN: engine preparation incomplete (Play will finish it)")
+                // Installers don't always pass the error on ("install failed"): failing with the disk all but full is the same thing.
+                if (isDiskFull(e) || freeBytes(ctx) < NEARLY_FULL) {
+                    outOfSpace = true
+                    val free = freeBytes(ctx)
+                    launchNotice.value = spaceMessage((e as? NoSpace)?.need ?: (free + PART_SPACE), free)
+                    Timber.w(e, "SkyrimAYN: engine preparation stopped: out of space")
+                } else {
+                    Timber.w(e, "SkyrimAYN: engine preparation incomplete (Play will finish it)")
+                }
                 false
             } finally {
                 _prep.value = null
@@ -524,6 +572,11 @@ object SkyrimEngine {
             }.onFailure { Timber.e(it, "SkyrimAYN: couldn't write Skyrim INIs") }
             runCatching { LoadOrder.writeToPrefix(context, c.rootDir) }
                 .onFailure { Timber.e(it, "SkyrimAYN: couldn't write load order") }
+            // The game's own language (#18): Skyrim asks Steam, which the engine always set to English.
+            val lang = runCatching { GameLanguage.detect(File(gameDir)) }.getOrNull() ?: "english"
+            c.setLanguage(lang)
+            runCatching { SkyrimIni.setLanguage(c.rootDir, lang) }
+                .onFailure { Timber.e(it, "SkyrimAYN: couldn't write the game language") }
         }
         applyRuntime(c)
         val driver = LauncherSettings.driver()

@@ -79,9 +79,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Link.start(this)
         SkyrimEngine.start(this)
+        AppErrors.reportLastCrash(this)    // crashed last time: say why, once, with SEND REPORT
         SkyrimEngine.prepareEngine(this)   // first install: download the engine while the player sets up
         LauncherSettings.init(this)
         GameFolder.init(this)
+        SkyrimDownload.init(this)
         ModManager.init(this)
         hasFileAccess = Environment.isExternalStorageManager()
         BottomScreenHost.init(application)
@@ -107,9 +109,13 @@ class MainActivity : ComponentActivity() {
                 // (checked on every return to the app) instead of failing at Play.
                 val folderThere = remember(gameDir, resumes) { gameDir?.let { java.io.File(it, "SkyrimSE.exe").isFile } == true }
                 val setup = !hasFileAccess || !folderThere || (steam != SteamState.LOGGED_IN && steam != SteamState.OFFLINE)
+                // Downloading Skyrim from Steam instead of picking a folder: sign in first, then the download.
+                val downloadTo by SkyrimDownload.chosen.collectAsState()
                 Box(Modifier.fillMaxSize()) {
                 when {
                     !hasFileAccess -> FileAccessStep(onAllow = ::requestAllFilesAccess)
+                    !folderThere && downloadTo != null && steam != SteamState.LOGGED_IN -> SteamStep(steam)
+                    !folderThere && downloadTo != null -> DownloadStep(downloadTo!!)
                     !folderThere -> FolderStep(movedFrom = gameDir)
                     steam != SteamState.LOGGED_IN && steam != SteamState.OFFLINE -> SteamStep(steam)
                     else -> {
@@ -132,6 +138,8 @@ class MainActivity : ComponentActivity() {
                 }
                 // First run: the language can be changed before anything else (English until chosen).
                 if (setup) SetupLanguage(Modifier.align(Alignment.TopEnd).padding(24.dp))
+                // The title screen shows it itself; during setup a problem (out of space, last crash) still needs saying.
+                if (setup) NoticeBox()
                 }
             }
         }
@@ -217,6 +225,21 @@ class MainActivity : ComponentActivity() {
                     prepJob.await()
                     show.cancel()
                 }
+                // Out of space: starting anyway made the engine retry the install in a loop. The notice says what to free.
+                if (!prepJob.await() && SkyrimEngine.outOfSpace) {
+                    playHint = null
+                    Problems.record("Not enough free space", SkyrimEngine.launchNotice.value.orEmpty())
+                    return@launch
+                }
+                SkyrimEngine.freeBytes(this@MainActivity).let { free ->
+                    if (free < SkyrimEngine.PLAY_SPACE) {
+                        playHint = null
+                        SkyrimEngine.launchNotice.value = "Only ${free / (1024 * 1024)} MB free on the Thor. Skyrim needs at least " +
+                            "${SkyrimEngine.PLAY_SPACE / (1024 * 1024)} MB for saves and shader caches: free some space, then press Play."
+                        Problems.record("Not enough free space", "$free bytes free")
+                        return@launch
+                    }
+                }
                 playHint = "Preparing the companion…"
                 SkyrimEngine.installSkse(this@MainActivity, dir)
                 playHint = "Installing graphics drivers…"
@@ -231,8 +254,8 @@ class MainActivity : ComponentActivity() {
                 playHint = "Starting Skyrim…"
                 SkyrimEngine.launch(this@MainActivity)
             } catch (e: Exception) {
-                timber.log.Timber.e(e, "SkyrimAYN: launch failed")
-                playHint = "Couldn't start: ${e.message}"
+                playHint = null
+                AppErrors.report("starting Skyrim", e)   // what happened in plain words, with SEND REPORT
             } finally {
                 launching = false
             }
@@ -295,7 +318,8 @@ internal fun Backdrop(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun GoldButton(label: String, onClick: () -> Unit, autoFocus: Boolean = true, wide: Boolean = false) {
+private fun GoldButton(label: String, onClick: () -> Unit, autoFocus: Boolean = true, wide: Boolean = false,
+                       width: androidx.compose.ui.unit.Dp? = null, sub: String? = null) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     if (autoFocus) LaunchedEffect(label) { delay(300); runCatching { focus.requestFocus() } }
@@ -308,12 +332,16 @@ private fun GoldButton(label: String, onClick: () -> Unit, autoFocus: Boolean = 
             contentColor = Palette.Text,
         ),
         modifier = Modifier
-            .width(if (wide) 420.dp else 280.dp)
-            .height(64.dp)
+            .width(width ?: if (wide) 420.dp else 280.dp)
+            .height(if (sub != null) 80.dp else 64.dp)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused },
     ) {
-        Text(label.uppercase(), fontFamily = FontFamily.Serif, fontSize = 22.sp, letterSpacing = 6.sp)
+        if (sub == null) Text(label.uppercase(), fontFamily = FontFamily.Serif, fontSize = 22.sp, letterSpacing = 6.sp)
+        else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label.uppercase(), fontFamily = FontFamily.Serif, fontSize = 22.sp, letterSpacing = 6.sp)
+            Text(sub, color = Palette.Muted, fontSize = 14.sp)
+        }
     }
 }
 
@@ -371,10 +399,11 @@ internal fun FileAccessStep(onAllow: () -> Unit) = Backdrop {
 }
 
 @Composable
-internal fun FolderStep(movedFrom: String? = null) = Backdrop {
+internal fun FolderStep(movedFrom: String? = null, places: List<SkyrimDownload.Place>? = null) = Backdrop {
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var choosingPlace by remember { mutableStateOf(places != null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val path = GameFolder.pathFromTreeUri(uri)
@@ -391,20 +420,103 @@ internal fun FolderStep(movedFrom: String? = null) = Backdrop {
         SkyrimLogo(compact = true)
         Spacer(Modifier.height(40.dp))
         StepLabel(2, "YOUR GAME")
-        StepText(
+        if (choosingPlace) StepText("Download Skyrim from Steam",
+            "About ${gb(SkyrimDownload.ESTIMATE)} GB from your own Steam account. Choose where it goes: it's kept in a SkyrimSE-DualScreen folder there.")
+        else StepText(
             if (movedFrom != null) "Where's your Skyrim folder now?" else "Select your Skyrim folder",
             if (movedFrom != null) "Skyrim isn't in ${movedFrom.removePrefix("/storage/emulated/0/")} any more. If you moved the folder, choose where it is now; " +
                 "your mods and settings come with it. If it's on an SD card, put the card back in."
             else "Choose your \"Skyrim Special Edition\" folder: the one with SkyrimSE.exe and the Data folder. " +
-                "The easiest way is to copy it from your PC's Steam library (steamapps/common) to the Thor. " +
-                "A copy downloaded on the Thor with a Steam app such as GameNative or GameHub works too, if it's in a folder you can open. " +
-                "Either way, you play the copy you own.",
+                "Copy it from your PC's Steam library (steamapps/common), or pick a copy downloaded with an app such as GameNative or GameHub. " +
+                "No PC? Download it from Steam here instead. Either way, you play the copy you own.",
         )
         Spacer(Modifier.height(36.dp))
-        GoldButton(if (checking) "Checking…" else "Select folder", { if (!checking) { problem = null; picker.launch(null) } }, wide = true)
+        if (choosingPlace) {
+            // Where the download goes: the Thor's storage or the SD card, with the room each has.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val places = remember { places ?: SkyrimDownload.places(ctx) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                places.forEachIndexed { i, p ->
+                    val short = p.free < SkyrimDownload.ESTIMATE
+                    GoldButton(p.name, { if (short) problem = "Not enough space there: Skyrim needs about ${gb(SkyrimDownload.ESTIMATE)} GB and ${gb(p.free)} GB is free. Free up some space, or pick the other place." else SkyrimDownload.pick(p.root) },
+                        autoFocus = i == 0, width = 300.dp, sub = "${gb(p.free)} GB free" + if (short) " · not enough" else "")
+                    Spacer(Modifier.width(16.dp))
+                }
+                GoldButton("Back", { problem = null; choosingPlace = false }, autoFocus = false, width = 180.dp)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GoldButton(if (checking) "Checking…" else "Select folder", { if (!checking) { problem = null; picker.launch(null) } }, width = 340.dp)
+                Spacer(Modifier.width(20.dp))
+                GoldButton("Download from Steam", { problem = null; choosingPlace = true }, autoFocus = false, width = 440.dp)
+            }
+        }
         Spacer(Modifier.height(20.dp))
         AnimatedVisibility(visible = problem != null, enter = fadeIn(), exit = fadeOut()) {
             Text(problem ?: "", color = Palette.Bad, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 760.dp))
+        }
+    }
+}
+
+private fun gb(bytes: Long) = String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024 * 1024))
+
+/** Skyrim downloading from the player's Steam account (no PC needed). Carries on if they leave the app. */
+@Composable
+internal fun DownloadStep(root: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val state by SkyrimDownload.state.collectAsState()
+    LaunchedEffect(root) {
+        SkyrimDownload.restore(ctx)
+        if (SkyrimDownload.state.value == SkyrimDownload.State.Idle) SkyrimDownload.start(ctx, root)
+    }
+    DownloadPage(root, state)
+}
+
+/** The download screen for a given state (split out so it can be rendered in tests). */
+@Composable
+internal fun DownloadPage(root: String, state: SkyrimDownload.State) = Backdrop {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val where = I18n.tr(if (root == "/storage/emulated/0") "Internal storage" else "SD card") + " › " + SkyrimDownload.FOLDER
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        SkyrimLogo(compact = true)
+        Spacer(Modifier.height(40.dp))
+        StepLabel(2, "YOUR GAME")
+        val s = state
+        StepText(
+            when (s) {
+                is SkyrimDownload.State.Paused -> "Download paused"
+                is SkyrimDownload.State.Failed -> "Download stopped"
+                is SkyrimDownload.State.Done -> "Skyrim is ready"
+                else -> "Downloading Skyrim from Steam"
+            },
+            "From your Steam account to $where. Keep the Thor on Wi-Fi and charging. " +
+                "You can leave the app; the download carries on.",
+        )
+        Spacer(Modifier.height(32.dp))
+        when (s) {
+            is SkyrimDownload.State.Running -> {
+                Box(Modifier.width(620.dp).height(4.dp).background(Color(0x22FFFFFF))) {
+                    Box(Modifier.fillMaxWidth(s.progress.coerceIn(0.01f, 1f)).height(4.dp).background(Palette.Gold.copy(alpha = 0.85f)))
+                }
+                Spacer(Modifier.height(12.dp))
+                val eta = s.etaMs?.let { ms -> val min = (ms / 60_000).coerceAtLeast(1); if (min >= 60) "  ·  about ${min / 60} h ${min % 60} min left" else "  ·  about $min min left" }.orEmpty()
+                Text(if (s.total > 0) "${gb(s.done)} of ${gb(s.total)} GB$eta" else s.status.ifEmpty { "Starting…" },
+                    color = Palette.Muted, fontSize = 17.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(28.dp))
+                GoldButton("Pause", { SkyrimDownload.pause() }, autoFocus = false, wide = true)
+            }
+            is SkyrimDownload.State.Starting -> Text(s.step + "…", color = Palette.Muted, fontSize = 17.sp)
+            is SkyrimDownload.State.Paused, is SkyrimDownload.State.Failed -> {
+                if (s is SkyrimDownload.State.Failed) Text(s.message, color = Palette.Bad, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 760.dp))
+                if (s is SkyrimDownload.State.Paused && s.total > 0) Text("${gb(s.done)} of ${gb(s.total)} GB downloaded", color = Palette.Muted, fontSize = 17.sp)
+                Spacer(Modifier.height(28.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GoldButton("Resume", { SkyrimDownload.start(ctx, root) }, width = 300.dp)
+                    Spacer(Modifier.width(20.dp))
+                    GoldButton("Pick a folder", { SkyrimDownload.abandon() }, autoFocus = false, width = 300.dp)
+                }
+            }
+            else -> {}
         }
     }
 }
@@ -592,25 +704,7 @@ private fun TitleScreen(onPlay: () -> Unit, hint: String?, busy: Boolean, refres
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp))
             else -> {}
         }
-        val notice by SkyrimEngine.launchNotice.collectAsState()
-        val problem by Problems.last.collectAsState()
-        val reportScope = rememberCoroutineScope()
-        var reporting by remember { mutableStateOf(false) }
-        notice?.let { n ->
-            // Something went wrong (not just "starting again…"): one tap builds the report and opens a filled-in issue.
-            val canReport = problem?.detail?.startsWith(n) == true
-            Column(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).widthIn(max = 900.dp).background(Color(0xCC000000))
-                .border(1.dp, Color(0x55FFFFFF)).clickable { SkyrimEngine.launchNotice.value = null }.padding(horizontal = 18.dp, vertical = 10.dp)) {
-                SkyText(n, 14.sp, Sky.Text, 0.5.sp, maxLines = 3)
-                if (canReport) {
-                    SkyText(if (reporting) "TYPE ON THE BOTTOM SCREEN…" else "SEND REPORT  ›", 12.sp, Sky.Text, 3.sp,
-                        modifier = Modifier.padding(top = 8.dp).border(1.dp, Color(0x88FFFFFF)).clickable {
-                            reporting = true
-                            BugReport.askAndShare(context, reportScope) { SkyrimEngine.launchNotice.value = it; reporting = false }
-                        }.padding(horizontal = 14.dp, vertical = 6.dp))
-                }
-            }
-        }
+        NoticeBox()
         val steamState by SkyrimEngine.steam.collectAsState()
         if (steamState == SteamState.OFFLINE)
             SkyText("OFFLINE  ·  STEAM RECONNECTS WHEN WI-FI IS BACK", 11.sp, Sky.Dim, 3.sp,
@@ -624,6 +718,31 @@ private fun TitleScreen(onPlay: () -> Unit, hint: String?, busy: Boolean, refres
         Column(Modifier.align(Alignment.BottomEnd).padding(28.dp), horizontalAlignment = Alignment.End) {
             SkyText(if (!modsOn) "MODS OFF" else if (active == 0) "NO MODS" else "$active MOD${if (active == 1) "" else "S"} ACTIVE", 11.sp, Sky.Dim, 3.sp)
             SkyText("SKYRIM SE  ·  DUAL SCREEN", 11.sp, Sky.Faint, 4.sp)
+        }
+    }
+}
+
+/** The launcher's message box (setup problems, launch failures, last crash), with SEND REPORT when it's a problem. */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.NoticeBox() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notice by SkyrimEngine.launchNotice.collectAsState()
+    val problem by Problems.last.collectAsState()
+    val reportScope = rememberCoroutineScope()
+    var reporting by remember { mutableStateOf(false) }
+    notice?.let { n ->
+        // Something went wrong (not just "starting again…"): one tap builds the report and opens a filled-in issue.
+        val canReport = problem?.detail?.startsWith(n) == true
+        Column(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).widthIn(max = 900.dp).background(Color(0xCC000000))
+            .border(1.dp, Color(0x55FFFFFF)).clickable { SkyrimEngine.launchNotice.value = null }.padding(horizontal = 18.dp, vertical = 10.dp)) {
+            SkyText(n, 14.sp, Sky.Text, 0.5.sp, maxLines = 3)
+            if (canReport) {
+                SkyText(if (reporting) "TYPE ON THE BOTTOM SCREEN…" else "SEND REPORT  ›", 12.sp, Sky.Text, 3.sp,
+                    modifier = Modifier.padding(top = 8.dp).border(1.dp, Color(0x88FFFFFF)).clickable {
+                        reporting = true
+                        BugReport.askAndShare(context, reportScope) { SkyrimEngine.launchNotice.value = it; reporting = false }
+                    }.padding(horizontal = 14.dp, vertical = 6.dp))
+            }
         }
     }
 }

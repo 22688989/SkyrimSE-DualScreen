@@ -1,5 +1,6 @@
 package com.winlator.core
 
+import app.gamenative.LinuxOnly
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -32,6 +33,7 @@ class SharedComponentsTest {
 
     @Test
     fun materialize_copiesPrivateFiles() {
+        LinuxOnly.assume()
         val shared = sharedTree()
         val dest = tmp.newFolder("dest")
 
@@ -65,6 +67,7 @@ class SharedComponentsTest {
 
     @Test
     fun materialize_copiesConfigFilesToo() {
+        LinuxOnly.assume()
         val shared = sharedTree()
         File(shared, "syswow64/dxvk.conf").writeText("conf")
         val dest = tmp.newFolder("dest")

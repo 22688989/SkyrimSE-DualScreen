@@ -125,6 +125,9 @@ object BugReport {
                     }
                     add("setup.txt", info(ctx, game))
                     add("app-log.txt", appLog())
+                    // The app's own last crash (stack trace + log), if it crashed in the last few days.
+                    AppErrors.crashFiles(ctx).lastOrNull()?.takeIf { System.currentTimeMillis() - it.lastModified() < 3 * 24 * 3600_000L }
+                        ?.let { add("app-crash.txt", it.readText().takeLast(MAX_LOG_BYTES)) }
                     // SKSE's logs, then the ones mods write next to them (EngineFixes.log, po3_Tweaks.log…): those often
                     // hold the real error. Newest first, a few at most.
                     val main = listOf("SkyrimAYN.log", "skse64.log", "skse64_loader.log", "skse64_steam_loader.log")

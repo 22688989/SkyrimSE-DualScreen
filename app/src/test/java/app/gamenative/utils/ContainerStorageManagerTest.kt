@@ -1,5 +1,6 @@
 package app.gamenative.utils
 
+import app.gamenative.LinuxOnly
 import app.gamenative.data.GameSource
 import java.io.File
 import java.nio.file.Files
@@ -40,6 +41,7 @@ class ContainerStorageManagerTest {
 
     @Test
     fun getContainerDirectorySize_skipsHardlinkedFiles() {
+        LinuxOnly.assume()
         val container = tempFolder.newFolder("container")
         val shared = tempFolder.newFolder("shared")
         File(container, "private.bin").writeBytes(ByteArray(1024))

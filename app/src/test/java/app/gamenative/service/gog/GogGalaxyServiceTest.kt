@@ -1,5 +1,6 @@
 package app.gamenative.service.gog
 
+import app.gamenative.LinuxOnly
 import com.winlator.core.WineRegistryEditor
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -30,6 +31,7 @@ class GogGalaxyServiceTest {
 
     @Test
     fun writeRegistry_addsServiceAndClientPathKeys() {
+        LinuxOnly.assume()
         systemReg.writeText(SYSTEM_REG_FIXTURE)
 
         assertTrue(GogGalaxyService.writeRegistry(systemReg))
@@ -54,6 +56,7 @@ class GogGalaxyServiceTest {
 
     @Test
     fun writeRegistry_isIdempotent() {
+        LinuxOnly.assume()
         systemReg.writeText(SYSTEM_REG_FIXTURE)
         assertTrue(GogGalaxyService.writeRegistry(systemReg))
         val first = systemReg.readText()
@@ -64,6 +67,7 @@ class GogGalaxyServiceTest {
 
     @Test
     fun writeRegistry_repairsChangedValue() {
+        LinuxOnly.assume()
         systemReg.writeText(SYSTEM_REG_FIXTURE)
         assertTrue(GogGalaxyService.writeRegistry(systemReg))
         WineRegistryEditor(systemReg).use { it.setDwordValue(GogGalaxyService.SERVICE_KEY, "Start", 4) }
@@ -82,6 +86,7 @@ class GogGalaxyServiceTest {
 
     @Test
     fun buildCommand_passesCredentialsAndEnvironment() {
+        LinuxOnly.assume()
         val home = File("/data/files/comet")
         val tmp = File("/data/cache/comet-tmp")
         val command = GogGalaxyService.buildCommand(

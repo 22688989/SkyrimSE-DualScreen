@@ -1,5 +1,6 @@
 package app.gamenative.data
 
+import app.gamenative.LinuxOnly
 import app.gamenative.enums.PathType
 import app.gamenative.utils.SteamUtils
 import io.mockk.every
@@ -46,6 +47,7 @@ class CloudKeyPlaceholderTest {
 
     @Test
     fun backslashSavePathProducesForwardSlashCloudKeys() {
+        LinuxOnly.assume()
         val pattern = SaveFilePattern(
             root = PathType.WinMyDocuments,
             path = "Square Enix\\Just Cause 3\\Saves\\{64BitSteamID}\\",
@@ -69,6 +71,7 @@ class CloudKeyPlaceholderTest {
 
     @Test
     fun cachedEntriesWithOldKeySpellingsProduceTheSameKeysAsFreshScans() {
+        LinuxOnly.assume()
         fun entry(cloudPath: String) = UserFileInfo(
             root = PathType.GameInstall,
             path = cloudPath,

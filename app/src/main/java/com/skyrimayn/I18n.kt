@@ -56,9 +56,14 @@ object I18n {
         }
     }
 
+    /** The file code of the language in use ("en", "es", "zh-Hans"…). */
+    var code = "en"
+        private set
+
     /** Loads the language chosen in settings. */
     fun apply(ctx: Context, shownName: String) {
         val chosen = languages.firstOrNull { it.first == shownName }?.second.orEmpty().ifEmpty { systemCode() }
+        code = chosen
         val english = parse(ctx, "en")
         val target = if (chosen == "en") emptyMap() else parse(ctx, chosen)
         val single = HashMap<String, String>()

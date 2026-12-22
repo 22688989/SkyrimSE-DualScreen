@@ -1,5 +1,6 @@
 package app.gamenative.enums
 
+import app.gamenative.LinuxOnly
 import com.winlator.container.Container
 import com.winlator.xenvironment.ImageFs
 import java.io.File
@@ -21,6 +22,7 @@ class PathTypeTest {
 
     @Test
     fun `SteamUserData resolves to Steam userdata remote directory`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/Program Files (x86)/Steam/userdata/$accountId/$appId/remote/",
             PathType.SteamUserData.toAbsPath(container, appId, accountId),
@@ -29,6 +31,7 @@ class PathTypeTest {
 
     @Test
     fun `WinMyDocuments resolves to Documents folder in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/users/${ImageFs.USER}/Documents/",
             PathType.WinMyDocuments.toAbsPath(container, appId, accountId),
@@ -37,6 +40,7 @@ class PathTypeTest {
 
     @Test
     fun `WinAppDataLocal resolves to AppData Local in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/users/${ImageFs.USER}/AppData/Local/",
             PathType.WinAppDataLocal.toAbsPath(container, appId, accountId),
@@ -45,6 +49,7 @@ class PathTypeTest {
 
     @Test
     fun `WinAppDataLocalLow resolves to AppData LocalLow in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/users/${ImageFs.USER}/AppData/LocalLow/",
             PathType.WinAppDataLocalLow.toAbsPath(container, appId, accountId),
@@ -53,6 +58,7 @@ class PathTypeTest {
 
     @Test
     fun `WinAppDataRoaming resolves to AppData Roaming in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/users/${ImageFs.USER}/AppData/Roaming/",
             PathType.WinAppDataRoaming.toAbsPath(container, appId, accountId),
@@ -61,6 +67,7 @@ class PathTypeTest {
 
     @Test
     fun `WinSavedGames resolves to Saved Games folder in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/users/${ImageFs.USER}/Saved Games/",
             PathType.WinSavedGames.toAbsPath(container, appId, accountId),
@@ -69,6 +76,7 @@ class PathTypeTest {
 
     @Test
     fun `WinProgramData resolves to ProgramData in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/ProgramData/",
             PathType.WinProgramData.toAbsPath(container, appId, accountId),
@@ -77,6 +85,7 @@ class PathTypeTest {
 
     @Test
     fun `Root resolves to user home in wine prefix`() {
+        LinuxOnly.assume()
         assertEquals(
             "$containerRoot/.wine/drive_c/users/${ImageFs.USER}/",
             PathType.Root.toAbsPath(container, appId, accountId),
@@ -85,6 +94,7 @@ class PathTypeTest {
 
     @Test
     fun `paths are rooted in the container not a global shared directory`() {
+        LinuxOnly.assume()
         val otherRoot = "/data/test/other-container"
         val otherContainer = Container("other-id").apply { setRootDir(File(otherRoot)) }
         val path1 = PathType.WinAppDataRoaming.toAbsPath(container, appId, accountId)

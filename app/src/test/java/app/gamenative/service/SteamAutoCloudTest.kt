@@ -31,6 +31,7 @@ import `in`.dragonbra.javasteam.steam.handlers.steamcloud.FileDownloadInfo
 import `in`.dragonbra.javasteam.steam.steamclient.configuration.SteamConfiguration
 import app.gamenative.enums.SyncResult
 import `in`.dragonbra.javasteam.util.crypto.CryptoHelper
+import app.gamenative.LinuxOnly
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -83,6 +84,7 @@ class SteamAutoCloudTest {
 
     @Before
     fun setUp() {
+        LinuxOnly.assume()   // the prefix's dosdevices/c: can't be created on Windows
         mockkObject(Net)
         mockParallelHttpClient = mockk(relaxed = true)
         // Safe default: relaxed client returns null for newCall(), causing downloads to no-op.
@@ -255,6 +257,7 @@ class SteamAutoCloudTest {
 
     @After
     fun tearDown() {
+        if (LinuxOnly.onWindows) return
         unmockkObject(Net)
 
         // Clean up ImageFs directory first (files created in wineprefix)

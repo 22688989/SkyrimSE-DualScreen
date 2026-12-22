@@ -1,5 +1,6 @@
 package app.gamenative.service.epic
 
+import app.gamenative.LinuxOnly
 import app.gamenative.service.epic.manifest.BinaryManifest
 import app.gamenative.service.epic.manifest.ChunkDataList
 import app.gamenative.service.epic.manifest.ChunkInfo
@@ -84,6 +85,7 @@ class EpicCloudSavesTest {
 
     @Test
     fun `absolute cloud save path resolves LocalLow using on-disk casing`() {
+        LinuxOnly.assume()
         val wineUserDir = tmpDir.newFolder("prefix", "drive_c", "users", "xuser")
         val saveDir = File(wineUserDir, "AppData/LocalLow/ZAUM Studio/Disco Elysium/SaveGames").apply {
             mkdirs()

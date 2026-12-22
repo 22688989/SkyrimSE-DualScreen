@@ -76,7 +76,7 @@ object ModManager {
     val notice: StateFlow<String?> = _notice
     fun clearNotice() { _notice.value = null }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("the mod manager", Dispatchers.IO)
     private val lock = Mutex()
     /** Runs [block] when no install or removal is under way (a launch syncs the mods folder this way). */
     suspend fun <T> whileIdle(block: () -> T): T = lock.withLock { block() }
@@ -609,6 +609,7 @@ object ModManager {
                     }
                     File(backup, mod.id).deleteRecursively()
                     writeIndex(game, _mods.value.filter { it.id != mod.id })
+                    LoadOrder.forget(appContext, game.path, mod.plugins)
                     LoadOrder.load(appContext, game.path)
                     LoadOrder.autoSort(game.path)
                     LoadOrder.save(appContext)
@@ -871,7 +872,7 @@ object ModManager {
                 withContext(Dispatchers.Main) { openNexus() }
                 return@launch
             }
-            if (plugins.isNotEmpty()) LoadOrder.writeImported(appContext, plugins)
+            if (plugins.isNotEmpty()) LoadOrder.applyImported(appContext, plugins, gameDir()?.path)
             val busyIds = _downloads.value.filter { it.state == DlState.DOWNLOADING }.map(::downloadModId).toSet() + queuedMods()
             val wanted = entries.filter { it.nexusId > 0 && it.nexusId !in installedNexusIds() && it.nexusId !in busyIds }
             var opened = false
@@ -930,7 +931,7 @@ object ModManager {
                     profile?.let { File(it, "plugins.txt") }?.takeIf { it.isFile }?.readLines()?.map { it.trim() }
                         ?.filter { it.isNotEmpty() && !it.startsWith("#") }
                         ?.map { it.removePrefix("*") to it.startsWith("*") }
-                        ?.let { LoadOrder.writeImported(appContext, it) }
+                        ?.let { LoadOrder.applyImported(appContext, it, game.path) }
                     _notice.value = "$imported mods imported"
                 } catch (e: Exception) {
                     Timber.w(e, "SkyrimAYN: folder import failed")

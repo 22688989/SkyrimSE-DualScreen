@@ -104,9 +104,9 @@ class CrashHandler(
             timber.log.Timber.w(throwable, "SkyrimAYN: ignored a JavaSteam disconnect after its connection closed")
             return
         }
-        PrefManager.recentlyCrashed = true
-
+        // The crash file first: PrefManager may not be set up yet when the app crashes while starting.
         saveCrashToFile(throwable)
+        runCatching { PrefManager.recentlyCrashed = true }
         defaultHandler?.uncaughtException(thread, throwable)
     }
 
@@ -143,7 +143,7 @@ class CrashHandler(
 
             cleanupOldCrashFiles()
         } catch (e: Exception) {
-            defaultHandler?.uncaughtException(Thread.currentThread(), throwable)
+            // Nothing to save to: the default handler still runs after this (calling it here too reported the crash twice).
         }
     }
 }

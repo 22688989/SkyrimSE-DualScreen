@@ -28,7 +28,7 @@ object GameSounds {
     private var pool: SoundPool? = null
     private val ids = HashMap<Cue, Int>()
     @Volatile private var loading = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = AppErrors.scope("game sounds", Dispatchers.IO)
 
     fun init(context: Context) {
         if (pool != null || loading) return

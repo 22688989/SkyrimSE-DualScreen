@@ -113,7 +113,7 @@ object WorldMaps {
         else -> null
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = AppErrors.scope("the map", Dispatchers.Default)
     private val states = HashMap<String, MutableStateFlow<State>>()
 
     /** For tests and previews: use this map for every worldspace. */
