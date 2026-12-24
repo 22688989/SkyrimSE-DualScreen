@@ -2,6 +2,7 @@
 
 ## Fork: ModJack for Android
 
+- **Built on Plus-Cloud's 1.1.0** (below): downloading Skyrim from Steam, the game's own language, space checks and clearer errors come with it. Where Plus-Cloud and catmona fixed the same thing (imported load orders, helper DLLs), Plus-Cloud's fix is used.
 - **Wabbajack lists can be downloaded, installed and played on the device** (Mod Manager > MODJACK > GET A WABBAJACK LIST). Downloads can go to an SD card. The folder is `modjack_downloads`; one named `ModJack downloads` by an earlier build is renamed.
 - Lists can be searched and filtered, installed from a `.wabbajack` file or link, updated, checked and repaired.
 - **Nexus collections can be downloaded, installed, updated and played** (GET A NEXUS COLLECTION), with the author's installer choices, patches, conflict rules and load order.
@@ -13,7 +14,7 @@
 - Mods that Nexus stores under an ID instead of a file name get their real name, version and Nexus page.
 - Compatibility fixes from Jackify are applied to lists.
 - A Mod Organizer folder from a PC can be moved or copied in and played with its own profiles and load order.
-- Includes catmona's fixes: imported load orders are kept, .esl plugins stay with the masters, and helper DLLs aren't switched off; launching no longer looks through every mod file; a game that ends by itself closes with a message instead of a frozen screen; the pad's A and B answer Windows message boxes; and WINE LOG adds Wine's log to bug reports.
+- Includes catmona's fixes: a DLL that exports SKSEPlugin_Version is never taken for an old plugin; launching no longer looks through every mod file; a game that ends by itself closes with a message instead of a frozen screen; the pad's A and B answer Windows message boxes; and WINE LOG adds Wine's log to bug reports.
 - **Optional CONSOLE tab while playing** (⚙ > CONSOLE TAB, off by default): one-tap buttons for common commands such as `tgm`, `tcl` and `coc qasmoke`, typing your own, and the ones you typed last.
 - The on-screen keyboard types capitals and symbols like ! into the game, so a character's name can have them.
 - Updates and problem reports use the GitHub project that built the app.
@@ -22,7 +23,7 @@
 - **Keyboard and mouse on the bottom screen:** the keyboard button next to ⚙ opens keys, a touchpad and mouse buttons for mod windows that want them, such as Community Shaders' menu or Open Animation Replacer's editor.
 - ⚙ > KEYBOARD AND MOUSE hides or shows the keyboard button.
 - ON-SCREEN KEYBOARD is gone from ⚙ > GAME. To name a character or type anything else, use TYPE in the keyboard and mouse panel.
-- Every build has its own version, such as `1.0.7-mj.42-abc1234` (build number and commit). The download, the APK, the start screen and problem reports show it.
+- Every build has its own version, such as `1.1.0-mj.42-abc1234` (build number and commit). The download, the APK, the start screen and problem reports show it.
 - GameNative's game feedback dialog and AI debug offer no longer appear after a game. Both sent data to GameNative's servers.
 
 ## 1.1.0

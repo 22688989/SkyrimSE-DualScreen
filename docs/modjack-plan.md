@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 21, 2026. The latest app build is `1.0.7-mj.23-e6961df` (commit `e6961df`, private run 50823887683; APK kept until March 21, 2027): build versions, the ⚙ switch for the keyboard button, and the plugin link in the log. Build 520b805's keyboard works on the Thor; its touchpad, top-screen touch and the companion's tabs don't. The README's ModJack section was brought up to date the same day: what matters most for a list, SKSE in a list, settings for lists, privacy and security, status, and the GameNative parts.
+Last updated December 24, 2026. `modjack` is now built on Plus-Cloud's 1.1.0 (`1de35fe`), with the fork's commits replayed on top (see Decisions). The build of that is the next one to test. Before it, the latest build was `1.0.7-mj.23-e6961df`: its keyboard works on the Thor; its touchpad, top-screen touch and the companion's tabs don't.
 
 ## Goal
 
@@ -44,6 +44,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 | Decision | Reason |
 |---|---|
+| Plus-Cloud is the base (December 24, 2026) | `modjack` was rebuilt on Plus-Cloud's 1.1.0 and the fork's commits replayed on top (the owner's choice over a merge). Where both changed the same thing, Plus-Cloud's version is used: load orders and imported lists, helper DLLs, the DXSETUP search, the Steam download folder `SkyrimSE-DualScreen`, the game language (also for lists), and the way tests skip Windows. ModJack's list rules (its own plugins.txt, the author's order, unnamed plugins off) and catmona's rule that a DLL exporting SKSEPlugin_Version is never old were added on top. Four of catmona's commits had nothing left after that and dropped out: helper DLLs, the old-style test plugin, imported load orders and Windows tests. Version 1.1.0, code 118 |
 | Edit the dual-screen app, not run Jackify in DroidDeck | The owner's choice. Jackify is a Linux PC program that needs Steam and Protontricks |
 | Build a list's game folder from links, without Mod Organizer | Nothing is copied twice and the list's own files stay unchanged |
 | Installed mods on internal storage only | The original app's own test: about 225 seconds to the menu from shared storage, 38 from app storage, with 26 mods |
@@ -168,6 +169,7 @@ Fill in the result and date after each one.
 - Each private build uses about 20 of the account's included GitHub Actions minutes. Pushing to the private repository only when an APK is wanted would save them.
 - `modjack.md` gives the test status in short. This page has the full list.
 - On December 21, 2026 the owner allowed removing the `Claude-Session:` links that four commit messages from December 20 carried. The `modjack` history from `6f05c39` (then `a8393d1`) on was rewritten on both repositories, with the same files. Commit IDs from before that day's rewrite, such as `39c8adc` or `c9794b5`, now have new ones. GitHub can still show the old commits by their ID and on old build pages until it cleans them up itself.
+- On December 24, 2026 `modjack` was rebuilt on Plus-Cloud's 1.1.0, so every fork commit has a new ID. Commit IDs on this page from before that day name the old history.
 - ClamAV scan on December 21, 2026 (3,628,218 signatures): the APK of `1637735` (then `6662360`) and both repositories, 5,215 files, 0 infected. One Android check in it ran out of time on the APK. ModJack adds no binary files. GameNative's closed libraries can't be inspected. The environment "ModJack (SkyrimSE-DualScreen)" allows the signature server and GitHub's artifact storage for this.
 
 ## Open questions for the owner

@@ -20,10 +20,11 @@ Start with `git pull`: another agent or session may have pushed since.
 4. The key is the repository secret `FORK_KEYSTORE`. Never print it, commit it or ask for it in a chat.
 5. Only Skyrim 1.7.104 and SKSE 2.3.1 (Nexus mod 30379). Never bundle SKSE or Skyrim files.
 6. The name is ModJack. Don't go back to DroidJack, which is Android spyware. "Wabbajack" and "Jackify" only mean the real programs.
-7. Files and folders the app makes in shared storage are lowercase without spaces, like `modjack_downloads`. Installed mods stay in the app's internal storage; downloads may go to an SD card.
+7. Files and folders ModJack makes in shared storage are lowercase without spaces, like `modjack_downloads`. Plus-Cloud's own folders, such as `SkyrimSE-DualScreen` for the Steam download, keep Plus-Cloud's names. Installed mods stay in the app's internal storage; downloads may go to an SD card.
 8. ModJack problems belong to this fork. Don't send them to Plus-Cloud.
 9. Keep other people's commits under their own names (catmona's fixes are cherry-picked).
 10. Don't merge to `main` or open a pull request to Plus-Cloud until the owner asks.
+11. Plus-Cloud's `main` is the base. When Plus-Cloud releases, `modjack` is rebuilt on it and the fork's commits are replayed on top. Where both changed the same thing, Plus-Cloud's version wins and only what the fork adds (ModJack and the fork's other features) goes on top. Ask the owner before starting, since it rewrites history.
 
 ## Privacy
 
@@ -50,7 +51,7 @@ The public fork can be read by anyone, and so can its commits, issues and build 
 
 - `tools/modjack/test.sh` runs the mod code's tests in under a minute, without the Android SDK. Run it before every commit.
 - It can't compile the Compose screens, `ModManager`, `ModOverlay` or `SkyrimEngine`. Only the GitHub build does, so a change isn't done until that has passed.
-- Pushing `modjack` starts `.github/workflows/build-apk.yml`. The public run compiles and runs the tests. The private run compiles and offers the APK as the artifact `ModJack-<version>`, about 20 minutes later. GitHub builds get the version `1.0.7-mj.<run number>-<commit>` (`app/build.gradle.kts`); the APK file, the artifact and the app show it. Name that version in every APK message.
+- Pushing `modjack` starts `.github/workflows/build-apk.yml`. The public run compiles and runs the tests. The private run compiles and offers the APK as the artifact `ModJack-<version>`, about 20 minutes later. GitHub builds get the version `1.1.0-mj.<run number>-<commit>` (`app/build.gradle.kts`); the APK file, the artifact and the app show it. Name that version in every APK message.
 - Push the same commit to both:
 
   ```bash
