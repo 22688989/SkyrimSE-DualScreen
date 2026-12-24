@@ -41,7 +41,7 @@ import java.io.File
 @Composable
 internal fun Note(text: String, lines: Int = 4) = SkyText(text, 14.sp, Sky.Dim, 0.5.sp, light = true, maxLines = lines, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
 
-internal fun gb(b: Long) = if (b < 1_000_000_000) "${b / 1_000_000} MB" else "%.0f GB".format(b / 1e9)
+internal fun mjSize(b: Long) = if (b < 1_000_000_000) "${b / 1_000_000} MB" else "%.0f GB".format(b / 1e9)
 
 /** Opened by a wabbajack:// link: remembers the list, then shows the launcher. */
 class ModJackLinkActivity : android.app.Activity() {
@@ -102,7 +102,7 @@ internal fun DownloadTo(downloads: Long, installed: Long, textures: Boolean = fa
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(GameFolder::pathFromTreeUri)?.let { chosen = File(it) } }
     val places = remember { ModJack.places(context) }
     SectionHeader("WHERE THE DOWNLOADS GO")
-    places.forEach { p -> PlaceRow(p.label, "${gb(p.free)} FREE", p.folder == chosen, "Saves to the folder ${p.folder.name}" + if (p.label == "SD CARD") " on the card" else "") { chosen = p.folder } }
+    places.forEach { p -> PlaceRow(p.label, "${mjSize(p.free)} FREE", p.folder == chosen, "Saves to the folder ${p.folder.name}" + if (p.label == "SD CARD") " on the card" else "") { chosen = p.folder } }
     val other = chosen?.takeIf { c -> places.none { it.folder == c } }
     PlaceRow("ANOTHER FOLDER", other?.name ?: "CHOOSE", other != null, other?.path ?: "You pick the folder") { picker.launch(null) }
     for (c in listOf(LauncherSettings.listDownloads, LauncherSettings.listSpeed)) (values[c.key] ?: c.default).let { v -> EntryRow(c.label.uppercase(), v) { LauncherSettings.set(c, next(c.options, v)) } }
@@ -115,8 +115,8 @@ internal fun DownloadTo(downloads: Long, installed: Long, textures: Boolean = fa
     }
     val to = chosen
     val free = places.firstOrNull { it.folder == to }?.free ?: to?.usableSpace ?: Long.MAX_VALUE
-    if (free < downloads) Note("The downloads are up to ${gb(downloads)} and there's ${gb(free)} free. What you already have isn't downloaded again, so it may still fit: it's checked before downloading.")
-    if (remember { context.filesDir.usableSpace } < installed) Note("The installed mods are up to ${gb(installed)} and internal storage has ${gb(context.filesDir.usableSpace)} free. Make room first if you can.")
+    if (free < downloads) Note("The downloads are up to ${mjSize(downloads)} and there's ${mjSize(free)} free. What you already have isn't downloaded again, so it may still fit: it's checked before downloading.")
+    if (remember { context.filesDir.usableSpace } < installed) Note("The installed mods are up to ${mjSize(installed)} and internal storage has ${mjSize(context.filesDir.usableSpace)} free. Make room first if you can.")
     Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).border(1.dp, if (to != null) Sky.Text else Sky.Faint).clickable(enabled = to != null) { to?.let(onStart) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         SkyText(if (to != null) "START DOWNLOAD" else "CHOOSE A STORAGE FIRST", 18.sp, if (to != null) Sky.Text else Sky.Dim, 3.sp)
     }
@@ -133,14 +133,14 @@ private fun card(e: MjEntry, r: ModJack.Report?, checked: Boolean): Showcase.Car
     }
     if (r != null && r.failed.isNotEmpty()) notes += "${r.failed.size} of its files can't be downloaded at the moment: ${r.failed.take(5).joinToString()}"
     return Showcase.Card(e.title, e.author, e.image, e.description, listOfNotNull(
-        "VERSION" to e.version, e.updated.takeIf { it.isNotEmpty() }?.let { "UPDATED" to it }, made?.let { "MADE FOR SKYRIM" to it }, "DOWNLOAD" to gb(e.downloads), "INSTALLED" to gb(e.installed),
+        "VERSION" to e.version, e.updated.takeIf { it.isNotEmpty() }?.let { "UPDATED" to it }, made?.let { "MADE FOR SKYRIM" to it }, "DOWNLOAD" to mjSize(e.downloads), "INSTALLED" to mjSize(e.installed),
         r?.mods?.size?.takeIf { it > 0 }?.let { "MODS" to "$it" }, "FEATURED BY WABBAJACK".takeIf { e.featured }?.let { it to "YES" }), e.tags, notes, r?.mods.orEmpty(), e.readme)
 }
 private fun suits(v: String) = v.startsWith(GameFolder.SUPPORTED_VERSION + ".") || v == GameFolder.SUPPORTED_VERSION
 
 /** The same about one that's installed, or on its way. */
 private fun card(name: String, a: ModJack.Installed?, job: Boolean = false, play: Boolean = false, more: List<Pair<String, String>> = emptyList(), notes: List<String> = emptyList()) = if (a == null) Showcase.Card(name, job = job, play = play, facts = more, notes = notes) else
-    Showcase.Card(a.title, a.author, a.image, a.description, more + listOfNotNull("VERSION" to a.version, a.downloads.takeIf { it > 0 }?.let { "DOWNLOAD" to gb(it) }, a.installed.takeIf { it > 0 }?.let { "INSTALLED" to gb(it) }, "DOWNLOADS ARE IN" to (if (a.folder.path.startsWith("/storage/emulated")) "INTERNAL STORAGE" else "SD CARD")),
+    Showcase.Card(a.title, a.author, a.image, a.description, more + listOfNotNull("VERSION" to a.version, a.downloads.takeIf { it > 0 }?.let { "DOWNLOAD" to mjSize(it) }, a.installed.takeIf { it > 0 }?.let { "INSTALLED" to mjSize(it) }, "DOWNLOADS ARE IN" to (if (a.folder.path.startsWith("/storage/emulated")) "INTERNAL STORAGE" else "SD CARD")),
         notes = notes, guide = a.readme, job = job, play = play)
 
 internal fun <T> next(all: List<T>, now: T): T = all[(all.indexOf(now) + 1) % all.size]
@@ -225,7 +225,7 @@ internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
             else -> {
                 if (r != null && r.failed.isNotEmpty()) Note("Wabbajack says ${r.failed.size} of its files can't be downloaded at the moment (${r.failed.take(2).joinToString()}). You may have to find those yourself, or wait for the list's next version.", 5)
                 Note((if (madeFor == null) "It doesn't say which Skyrim it's made for. " else "Made for your Skyrim version. ") +
-                    "Up to ${gb(entry.downloads)} to download, which can be deleted once the list works. The mods themselves go to internal storage (about ${gb(entry.installed)} or less).", 6)
+                    "Up to ${mjSize(entry.downloads)} to download, which can be deleted once the list works. The mods themselves go to internal storage (about ${mjSize(entry.installed)} or less).", 6)
                 EntryRow("MODS THE LIST HAS OFF", if (rest) "INSTALL TOO" else "LEAVE OUT") { rest = !rest }
                 val account by ModManager.account.collectAsState()
                 if (account?.premium != true) Note("Without Nexus Premium, Nexus asks you to press SLOW DOWNLOAD for each file: hundreds of times for most lists.")
@@ -240,7 +240,7 @@ internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
     if (found != null) {
         EntryRow("‹ BACK") { files = null; problem = null }
         Note(problem ?: if (found.isEmpty()) "Put the .wabbajack file in your Download folder, or in \"${MjFolder.NAME}\" on either storage." else "Choose a .wabbajack file:")
-        found.forEach { f -> EntryRow(f.name, gb(f.length())) {
+        found.forEach { f -> EntryRow(f.name, mjSize(f.length())) {
             problem = "Reading ${f.name}…"
             scope.launch { runCatching { ModJack.read(f) }.onSuccess { (e, about) -> problem = null; report = about; checked = true; picked = e }.onFailure { problem = "${f.name}: ${it.message}" } }
         } }
@@ -270,7 +270,7 @@ internal fun ModJackGet(scroll: ScrollState, onReady: (File) -> Unit): Boolean {
     EntryRow("ORDER", sort.label) { sort = next(MjGallery.Sort.entries.toList(), sort) }
     val shown = MjGallery.choose(all, search, tag, featured, if (fits) context.filesDir.usableSpace else null, values[LauncherSettings.adultMods.key] == "Shown", sort, withMod)
     Note("${shown.size} lists: download + installed size. Not every list suits a handheld.")
-    shown.forEach { e -> EntryRow(e.title, "${gb(e.downloads)} + ${gb(e.installed)}") { problem = null; picked = e } }
+    shown.forEach { e -> EntryRow(e.title, "${mjSize(e.downloads)} + ${mjSize(e.installed)}") { problem = null; picked = e } }
     return true
 }
 private const val MOST = 400
@@ -388,7 +388,7 @@ private fun Progress(s: ModJack.State, onReady: (File) -> Unit) {
                 val web = s.byHand.filter { it.domain == null }
                 if (web.isNotEmpty()) Note("Download these from their pages with your browser. Each one is picked up from your Download folder by itself.")
                 web.forEach { h ->
-                    EntryRow(h.name, if (h.page.isEmpty()) null else gb(h.size)) { if (h.page.isNotEmpty()) browse(context, h.page) }
+                    EntryRow(h.name, if (h.page.isEmpty()) null else mjSize(h.size)) { if (h.page.isNotEmpty()) browse(context, h.page) }
                     if (h.note.isNotEmpty()) Note(h.note, 6)
                 }
                 if (s.canSkip) EntryRow("GO ON WITHOUT THESE", "MODS THAT NEED THEM MAY NOT WORK") { ModJack.skipWaiting(context) }

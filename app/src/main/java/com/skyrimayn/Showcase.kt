@@ -171,7 +171,7 @@ private fun ModRow(m: MjMod) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth()) {
             Plain(m.name, 15.sp, Sky.Text, light = false, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 10.dp))
-            if (m.size > 0) Plain(gb(m.size), 13.sp, Sky.Dim, maxLines = 1)
+            if (m.size > 0) Plain(mjSize(m.size), 13.sp, Sky.Dim, maxLines = 1)
         }
         if (m.about.isNotEmpty()) Plain(m.about, 13.sp, Sky.Dim, maxLines = 2)
     }
@@ -187,7 +187,7 @@ private fun ActiveRow(a: ModJack.Active) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth()) {
             Plain(a.name, 14.sp, Sky.Text, light = false, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 10.dp))
-            Plain(if (a.size > 0) "${gb(a.got)} of ${gb(a.size)}  ·  ${a.got * 100 / a.size}%" else gb(a.got), 13.sp, Sky.Dim, maxLines = 1)
+            Plain(if (a.size > 0) "${mjSize(a.got)} of ${mjSize(a.size)}  ·  ${a.got * 100 / a.size}%" else mjSize(a.got), 13.sp, Sky.Dim, maxLines = 1)
         }
         if (a.size > 0) LinearProgressIndicator(progress = { (a.got.toFloat() / a.size).coerceIn(0f, 1f) }, color = Sky.Body, trackColor = Sky.Faint, modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(2.dp))
     }

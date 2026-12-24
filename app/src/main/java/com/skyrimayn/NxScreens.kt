@@ -59,7 +59,7 @@ internal fun CollectionGet(scroll: androidx.compose.foundation.ScrollState, onBa
     if (entry != null) {
         val a = entry.about
         OnTop(remember(entry) { Showcase.Card(a.name, a.author, a.image, a.summary, listOfNotNull("REVISION" to "${entry.revision}", entry.madeFor.takeIf { it.isNotEmpty() }?.let { "MADE FOR SKYRIM" to it.joinToString() }, "MODS" to "${entry.mods.size}",
-            "OPTIONAL MODS" to "${entry.mods.count { it.optional }}", "DOWNLOAD" to gb(entry.mods.sumOf { it.size }), "ENDORSEMENTS" to "%,d".format(a.endorsements), "DOWNLOADED" to "%,d TIMES".format(a.downloads)),
+            "OPTIONAL MODS" to "${entry.mods.count { it.optional }}", "DOWNLOAD" to mjSize(entry.mods.sumOf { it.size }), "ENDORSEMENTS" to "%,d".format(a.endorsements), "DOWNLOADED" to "%,d TIMES".format(a.downloads)),
             mods = entry.mods.map { MjMod(it.name, it.size, if (it.optional) "Optional" else "") }.sortedBy { it.name.lowercase() }) })
         val onTop by Showcase.onTop.collectAsState()
         EntryRow("‹ BACK TO THE COLLECTIONS") { picked = null; if (total < 0) look(false) }
@@ -75,7 +75,7 @@ internal fun CollectionGet(scroll: androidx.compose.foundation.ScrollState, onBa
         if (extra.isNotEmpty()) EntryRow("OPTIONAL MODS", "${optional.size} OF ${extra.size}") { choosing = true }
         if (account == null) Note("Sign in to Nexus Mods first (GET MODS).")
         else {
-            Note("${entry.mods.size - extra.size + optional.size} mods. ${gb(size)} to download, which can be deleted once the collection works. The mods themselves go to internal storage (roughly ${gb(size / 10 * 17)}).", 6)
+            Note("${entry.mods.size - extra.size + optional.size} mods. ${mjSize(size)} to download, which can be deleted once the collection works. The mods themselves go to internal storage (roughly ${mjSize(size / 10 * 17)}).", 6)
             if (account?.premium != true) Note("Without Nexus Premium, Nexus asks you to press SLOW DOWNLOAD for each file.")
             DownloadTo(size, size / 10 * 17) { onBack(); ModJack.startCollection(context, entry, it, optional) }
         }
@@ -89,7 +89,7 @@ internal fun CollectionGet(scroll: androidx.compose.foundation.ScrollState, onBa
     problem?.let { Note(it, 4) }
     if (total < 0) { if (problem == null) Note("Getting collections…"); return }
     Note("$total collections. Not every one suits a handheld.")
-    found.forEach { c -> EntryRow(c.name, "${c.mods} MODS  ·  ${gb(c.size)}") { open(c.slug, 0) } }
+    found.forEach { c -> EntryRow(c.name, "${c.mods} MODS  ·  ${mjSize(c.size)}") { open(c.slug, 0) } }
     if (found.size < total) EntryRow("MORE") { look(true) }
 }
 
