@@ -6,7 +6,7 @@ import java.io.RandomAccessFile
 
 /**
  * Wine's own log, `wine_logs/wine_debug.log` in the app's external files. Debug builds always write it. Release
- * builds write it only when the player turns on Launcher › Advanced › WINE LOG, so a bug report can carry it.
+ * builds write it only when the player turns on Launcher › Troubleshooting › WINE LOG, so a bug report can carry it.
  */
 object WineLog {
     const val NAME = "wine_debug.log"

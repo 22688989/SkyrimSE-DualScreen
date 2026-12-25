@@ -8,6 +8,7 @@ Read these before changing anything:
 
 - `docs/modjack-plan.md`: where the project stands, decisions, what's next, test results. **Update it in the same commit as the work.**
 - `docs/modjack.md`: the reference for players. Update it when behavior changes.
+- `docs/modjack-rebase.md`: how `modjack` is rebuilt on a new Plus-Cloud release, and every fork change to Plus-Cloud's files. Update it when the fork changes a Plus-Cloud file.
 - `README.md` (ModJack section) and `CHANGELOG.md` ("Fork: ModJack for Android"): keep both current.
 
 Start with `git pull`: another agent or session may have pushed since.
@@ -24,7 +25,7 @@ Start with `git pull`: another agent or session may have pushed since.
 8. ModJack problems belong to this fork. Don't send them to Plus-Cloud.
 9. Keep other people's commits under their own names (catmona's fixes are cherry-picked).
 10. Don't merge to `main` or open a pull request to Plus-Cloud until the owner asks.
-11. Plus-Cloud's `main` is the base. When Plus-Cloud releases, `modjack` is rebuilt on it and the fork's commits are replayed on top. Where both changed the same thing, Plus-Cloud's version wins and only what the fork adds (ModJack and the fork's other features) goes on top. Ask the owner before starting, since it rewrites history.
+11. Plus-Cloud's `main` is the base. When Plus-Cloud releases, `modjack` is rebuilt on it and the fork's commits are replayed on top. Where both changed the same thing, Plus-Cloud's version wins and only what the fork adds (ModJack and the fork's other features) goes on top. Ask the owner before starting, since it rewrites history. The steps and the list of changes to repeat are in `docs/modjack-rebase.md`.
 
 ## Privacy
 

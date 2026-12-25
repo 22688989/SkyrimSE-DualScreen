@@ -70,6 +70,13 @@ object SksePlugins {
     /** What plugins for Skyrim 1.5.97 and older export instead of SKSEPlugin_Version. */
     private val OLD_ENTRY_POINTS = setOf("SKSEPlugin_Query", "SKSEPlugin_Load")
 
+    /**
+     * A DLL with none of SKSE's entry points isn't a plugin but a helper another plugin loads by itself, such as
+     * Crash Logger's msdia140.dll. SKSE still lists it as "no version data". False when it can't be read.
+     */
+    fun isHelper(dll: File): Boolean = read(dll)?.let(::isHelper) ?: false
+    internal fun isHelper(info: Info): Boolean = info.exports.none { it == "SKSEPlugin_Version" || it in OLD_ENTRY_POINTS }
+
     /** Unreadable or non-DLL files, and DLLs that aren't SKSE plugins, aren't judged (false). */
     fun isOldBuild(dll: File): Boolean = read(dll)?.let { isOldBuild(it, dll.name) } ?: false
 

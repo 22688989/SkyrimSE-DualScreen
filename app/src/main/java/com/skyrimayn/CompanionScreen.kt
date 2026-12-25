@@ -1172,6 +1172,16 @@ private fun InGameSettings(onClose: () -> Unit, onNotice: (String) -> Unit) {
             }
             Rule()
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                SectionHeader("GAME")
+                EntryRow("QUICKSAVE", null) { SkyrimEngine.quickSave(); onClose(); onNotice("Quicksaving…") }
+                EntryRow("WAIT", null) { SkyrimEngine.openWait(); onClose() }
+                EntryRow("SAVE AND QUIT TO LAUNCHER", null) {
+                    SkyrimEngine.quickSave(); onNotice("Saving, then quitting…")
+                    scope.launch { delay(3500); SkyrimEngine.quitGame() }
+                }
+                EntryRow("QUIT TO LAUNCHER", if (confirmQuit) "TAP AGAIN · UNSAVED PROGRESS IS LOST" else null) {
+                    if (confirmQuit) SkyrimEngine.quitGame() else confirmQuit = true
+                }
                 SectionHeader("GAME HUD")
                 hud.forEach { c ->
                     SelectorRow(c.label.uppercase(), c.options, values[c.key] ?: c.default, { it.uppercase() }) { pick(c, it); SkyrimEngine.applyHud() }
@@ -1183,7 +1193,7 @@ private fun InGameSettings(onClose: () -> Unit, onNotice: (String) -> Unit) {
                 SelectorRow("PERFORMANCE STATS", LauncherSettings.perfHud.options, values[LauncherSettings.perfHud.key] ?: "Off", { it.uppercase() }) {
                     pick(LauncherSettings.perfHud, it); SkyrimEngine.applyPerfHud()
                 }
-                SectionHeader("COMPANION")
+                SectionHeader("DUAL SCREEN")
                 SelectorRow("PAUSE IN MENUS", LauncherSettings.pauseMenus.options, values[LauncherSettings.pauseMenus.key] ?: LauncherSettings.pauseMenus.default, { it.uppercase() }) { pick(LauncherSettings.pauseMenus, it) }
                 SelectorRow("MENU SOUNDS", LauncherSettings.menuSounds.options, values[LauncherSettings.menuSounds.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.menuSounds, it) }
                 SelectorRow("HAPTICS", LauncherSettings.haptics.options, values[LauncherSettings.haptics.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.haptics, it) }
@@ -1194,16 +1204,8 @@ private fun InGameSettings(onClose: () -> Unit, onNotice: (String) -> Unit) {
                 EntryRow("STEAM ACHIEVEMENTS", Achievements.summary(achievements) ?: "VIEW") { showAchievements = true }
                 SelectorRow("UNLOCK POPUP", LauncherSettings.achievementPopup.options, values[LauncherSettings.achievementPopup.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.achievementPopup, it) }
                 SelectorRow("UNLOCK SOUND", LauncherSettings.achievementSound.options, values[LauncherSettings.achievementSound.key] ?: "On", { it.uppercase() }) { pick(LauncherSettings.achievementSound, it) }
-                SectionHeader("GAME")
-                EntryRow("QUICKSAVE", null) { SkyrimEngine.quickSave(); onClose(); onNotice("Quicksaving…") }
-                EntryRow("WAIT", null) { SkyrimEngine.openWait(); onClose() }
-                EntryRow("SAVE AND QUIT TO LAUNCHER", null) {
-                    SkyrimEngine.quickSave(); onNotice("Saving, then quitting…")
-                    scope.launch { delay(3500); SkyrimEngine.quitGame() }
-                }
-                EntryRow("QUIT TO LAUNCHER", if (confirmQuit) "TAP AGAIN · UNSAVED PROGRESS IS LOST" else null) {
-                    if (confirmQuit) SkyrimEngine.quitGame() else confirmQuit = true
-                }
+                SectionHeader("TROUBLESHOOTING")
+                SelectorRow("IGNORE HELPER DLLS", LauncherSettings.skseHelpers.options, values[LauncherSettings.skseHelpers.key] ?: LauncherSettings.skseHelpers.default, { it.uppercase() }) { pick(LauncherSettings.skseHelpers, it) }
                 // Here too, so a problem can be reported while it's happening (the logs then include it).
                 val context = androidx.compose.ui.platform.LocalContext.current
                 EntryRow("REPORT A PROBLEM", "SAVE LOGS · OPEN GITHUB") {

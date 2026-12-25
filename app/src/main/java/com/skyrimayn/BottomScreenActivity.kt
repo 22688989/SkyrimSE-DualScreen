@@ -351,6 +351,15 @@ internal fun LauncherPage(gameRunning: Boolean, onBackToGame: () -> Unit, onMods
         SkyText(if (skse == true) "Most mods and nearly all mod lists need it. Lists that don't bring their own use this one." else "Most mods and nearly all mod lists need it. Gets the version for Skyrim 1.7.104 from Nexus Mods.",
             11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
 
+        SectionHeader("GAME")
+        Selector(LauncherSettings.language, values, label = "LANGUAGE")
+        var confirmFolder by remember { mutableStateOf(false) }
+        LaunchedEffect(confirmFolder) { if (confirmFolder) { delay(3000); confirmFolder = false } }
+        EntryRow("SKYRIM FOLDER", if (confirmFolder) "TAP AGAIN TO CHANGE" else gameDir?.substringAfterLast('/')) {
+            if (confirmFolder) GameFolder.clear() else confirmFolder = true
+        }
+
+
         SectionHeader("DISPLAY")
         Selector(LauncherSettings.resolution, values)
         Selector(LauncherSettings.upscaling, values)
@@ -394,6 +403,23 @@ internal fun LauncherPage(gameRunning: Boolean, onBackToGame: () -> Unit, onMods
             SkyText("Frame generation needs Lossless.dll from your own Lossless Scaling (Steam › Lossless Scaling › Lossless.dll on your PC).",
                 11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 3, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
 
+        Selector(LauncherSettings.heatGuard, values, label = "OVERHEAT PROTECTION")
+        SkyText(
+            if ((values[LauncherSettings.heatGuard.key] ?: LauncherSettings.heatGuard.default) == "On")
+                "If the Thor stays above ${SkyrimEngine.HEAT_LIMIT_C}°C, Skyrim saves (\"Overheat Save\") and closes so it can cool down."
+            else "Off: Skyrim keeps running however hot the Thor gets. The Thor still slows itself down to stay safe.",
+            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+
+        SectionHeader("GRAPHICS")
+        Selector(LauncherSettings.translator, values)
+        val currentDriver = values["driver"] ?: SkyrimEngine.DEFAULT_DRIVER
+        SelectorRow("GRAPHICS DRIVER", drivers, currentDriver.takeIf { it in drivers } ?: drivers.firstOrNull() ?: currentDriver, ::driverLabel, { it == SkyrimEngine.DEFAULT_DRIVER }) {
+            LauncherSettings.setDriver(it)
+        }
+        EntryRow("IMPORT DRIVER", ".zip") { importer.launch(arrayOf("application/zip", "application/octet-stream")) }
+        SkyText("Only change these if you know you need to: the recommended ones are what Skyrim is tested with.",
+            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+
         SectionHeader("DUAL SCREEN")
         Selector(LauncherSettings.companion, values, label = "IN-GAME COMPANION")
         Selector(LauncherSettings.gameLightDim, values, label = "DIM WITH GAME LIGHT")
@@ -404,28 +430,6 @@ internal fun LauncherPage(gameRunning: Boolean, onBackToGame: () -> Unit, onMods
         EntryRow("STEAM ACHIEVEMENTS", Achievements.summary(achievements) ?: "VIEW", onAchievements)
         Selector(LauncherSettings.achievementPopup, values, label = "UNLOCK POPUP")
         Selector(LauncherSettings.achievementSound, values, label = "UNLOCK SOUND")
-
-        SectionHeader("ADVANCED")
-        Selector(LauncherSettings.heatGuard, values, label = "OVERHEAT PROTECTION")
-        SkyText(
-            if ((values[LauncherSettings.heatGuard.key] ?: LauncherSettings.heatGuard.default) == "On")
-                "If the Thor stays above ${SkyrimEngine.HEAT_LIMIT_C}°C, Skyrim saves (\"Overheat Save\") and closes so it can cool down."
-            else "Off: Skyrim keeps running however hot the Thor gets. The Thor still slows itself down to stay safe.",
-            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
-        Selector(LauncherSettings.wineLog, values, label = "WINE LOG")
-        SkyText(
-            if ((values[LauncherSettings.wineLog.key] ?: LauncherSettings.wineLog.default) == "On")
-                "Wine's messages from the last two games go into SEND REPORT. Turn it off once the problem is reported."
-            else "Off: nothing from Wine is kept. Turn it on, play until the problem happens, then SEND REPORT.",
-            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
-        Selector(LauncherSettings.translator, values)
-        val currentDriver = values["driver"] ?: SkyrimEngine.DEFAULT_DRIVER
-        SelectorRow("GRAPHICS DRIVER", drivers, currentDriver.takeIf { it in drivers } ?: drivers.firstOrNull() ?: currentDriver, ::driverLabel, { it == SkyrimEngine.DEFAULT_DRIVER }) {
-            LauncherSettings.setDriver(it)
-        }
-        EntryRow("IMPORT DRIVER", ".zip") { importer.launch(arrayOf("application/zip", "application/octet-stream")) }
-        SkyText("Only change these if you know you need to: the recommended ones are what Skyrim is tested with.",
-            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
 
         SectionHeader("UPDATES")
         EntryRow(
@@ -452,24 +456,30 @@ internal fun LauncherPage(gameRunning: Boolean, onBackToGame: () -> Unit, onMods
                 modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
         }
 
-        SectionHeader("GAME")
-        Selector(LauncherSettings.language, values, label = "LANGUAGE")
+        SectionHeader("TROUBLESHOOTING")
+        Selector(LauncherSettings.wineLog, values, label = "WINE LOG")
+        SkyText(
+            if ((values[LauncherSettings.wineLog.key] ?: LauncherSettings.wineLog.default) == "On")
+                "Wine's messages from the last two games go into SEND REPORT. Turn it off once the problem is reported."
+            else "Off: nothing from Wine is kept. Turn it on, play until the problem happens, then SEND REPORT.",
+            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+        Selector(LauncherSettings.skseHelpers, values, label = "IGNORE HELPER DLLS")
+        SkyText(
+            if ((values[LauncherSettings.skseHelpers.key] ?: LauncherSettings.skseHelpers.default) == "On")
+                "DLLs that aren't SKSE plugins, such as Crash Logger's msdia140.dll, give no MOD DIDN'T LOAD notice. Real plugin problems still do."
+            else "Off: every DLL SKSE couldn't load gives a notice, also helper files that aren't mods.",
+            11.sp, Sky.Faint, 0.5.sp, light = true, maxLines = 2, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
         EntryRow("REPORT A PROBLEM", "SAVE LOGS · OPEN GITHUB") {
             BugReport.askAndShare(context, scope) { notice = it }
         }
-        var confirmFolder by remember { mutableStateOf(false) }
-        LaunchedEffect(confirmFolder) { if (confirmFolder) { delay(3000); confirmFolder = false } }
-        EntryRow("SKYRIM FOLDER", if (confirmFolder) "TAP AGAIN TO CHANGE" else gameDir?.substringAfterLast('/')) {
-            if (confirmFolder) GameFolder.clear() else confirmFolder = true
-        }
-
-        Spacer(Modifier.height(20.dp))
-        SkyText("SKYRIMSE-DUALSCREEN ${Updater.currentVersion}  ·  PLUGIN ${SkyrimEngine.PLUGIN_VERSION}  ·  FOR SKYRIM SE 1.7.104", 10.sp, Sky.Faint, 2.sp, modifier = Modifier.padding(4.dp))
         SkyText(
             if (showDiagnostics) "HIDE DIAGNOSTICS" else "DIAGNOSTICS", 13.sp, Sky.Faint, 2.sp,
             modifier = Modifier.clickable { showDiagnostics = !showDiagnostics }.padding(4.dp),
         )
         if (showDiagnostics) Diagnostics()
+
+        Spacer(Modifier.height(20.dp))
+        SkyText("SKYRIMSE-DUALSCREEN ${Updater.currentVersion}  ·  PLUGIN ${SkyrimEngine.PLUGIN_VERSION}  ·  FOR SKYRIM SE 1.7.104", 10.sp, Sky.Faint, 2.sp, modifier = Modifier.padding(4.dp))
     }
     notice?.let {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {

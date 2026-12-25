@@ -93,7 +93,12 @@ object NotificationFeed {
         val since = SkyrimEngine.lastLaunchAt
         if (since == 0L || log.lastModified() < since) return
         skseChecked = log.lastModified()
-        val failed = skseFailures(runCatching { log.readLines() }.getOrDefault(emptyList()))
+        // IGNORE HELPER DLLS (Troubleshooting): a DLL that isn't an SKSE plugin at all gets no notice.
+        val plugins = (ModOverlay.activeDir() ?: GameFolder.dir.value)?.let { java.io.File(it, "Data/SKSE/Plugins") }
+        val ignore = LauncherSettings.get(LauncherSettings.skseHelpers) == "On" && plugins != null
+        val files: List<java.io.File> = if (ignore) plugins?.listFiles()?.toList().orEmpty() else emptyList()
+        val helper: (String) -> Boolean = { dll: String -> files.firstOrNull { f -> f.name.equals(dll, true) }?.let { f -> SksePlugins.isHelper(f) } ?: false }
+        val failed = skseFailures(runCatching { log.readLines() }.getOrDefault(emptyList()), helper)
         if (failed.isEmpty()) return
         failed.take(3).forEach { post("MOD DIDN'T LOAD", it, showMs = 20000) }
         // SKSE asks "Exit game?" in a Windows box nobody can press on the Thor; our dinput8.dll answers "keep
@@ -105,12 +110,12 @@ object NotificationFeed {
      * Plain-language reasons for the SKSE plugins that failed, from skse64.log lines such as
      * `plugin EngineFixes.dll (00000001 EngineFixes 00000007) couldn't load plugin 126 (handle 0)`.
      */
-    internal fun skseFailures(lines: List<String>): List<String> {
+    internal fun skseFailures(lines: List<String>, isHelper: (String) -> Boolean = { false }): List<String> {
         val line = Regex("""^plugin (.+?\.dll) \([0-9A-Fa-f]{8} .*? [0-9A-Fa-f]{8}\) (.+?) (-?\d+) \(handle \d+\)""", RegexOption.IGNORE_CASE)
         return lines.mapNotNull { l ->
             val m = line.find(l.trim()) ?: return@mapNotNull null
             val (dll, state, codeText) = m.destructured
-            if (dll.equals("SkyrimAYN.dll", true)) return@mapNotNull null
+            if (dll.equals("SkyrimAYN.dll", true) || isHelper(dll)) return@mapNotNull null
             val code = codeText.toLongOrNull() ?: 0L
             val s = state.lowercase()
             when {

@@ -18,6 +18,52 @@ internal object ListFixes {
         Fix("DovahKit", false, listOf("options", "scripts", "script-packages", "options/worldinput-control-schemes").map { "users/steamuser/AppData/Local/DovahKit/userdata/$it" }),
     )
 
+    // ---------------------------------------------------------------- Community Shaders' shader compiler
+
+    /**
+     * Mozilla's fxc2 build of Microsoft's d3dcompiler_47.dll, as Jackify installs it (tool_config_service.py and
+     * native_component_installer.py, same files and SHA-256). Wine's own copy lacks shader models Community Shaders
+     * uses, so its shaders fail to compile ("3450 shaders failed to compile"). Downloaded once, never bundled.
+     */
+    class Dll(val url: String, val sha256: String, val cacheName: String, val folder: String)
+    val SHADER_COMPILER = listOf(
+        Dll("https://raw.githubusercontent.com/mozilla/fxc2/master/dll/d3dcompiler_47.dll",
+            "4432bbd1a390874f3f0a503d45cc48d346abc3a8c0213c289f4b615bf0ee84f3", "d3dcompiler_47_x64.dll", "windows/system32"),
+        Dll("https://raw.githubusercontent.com/mozilla/fxc2/master/dll/d3dcompiler_47_32.dll",
+            "2ad0d4987fc4624566b190e747c9d95038443956ed816abfd1e2d389b5ec0851", "d3dcompiler_47_x86.dll", "windows/syswow64"),
+    )
+    /** Its name, for the override that makes Wine load it instead of its own. */
+    const val SHADER_COMPILER_DLL = "d3dcompiler_47"
+
+    internal fun sha256(f: File): String = java.security.MessageDigest.getInstance("SHA-256").let { md ->
+        f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Puts the shader compiler into the engine's Windows folders under [driveC], downloading it into [cache] first
+     * when needed with [fetch] (url, destination). Run before every start, since an engine update can put Wine's
+     * own copy back. True when both copies are in place; a failure leaves Wine's own copy and the game still starts.
+     */
+    fun installShaderCompiler(cache: File, driveC: File, fetch: (String, File) -> Unit): Boolean = SHADER_COMPILER.all { d ->
+        runCatching {
+            val cached = File(cache, d.cacheName)
+            if (!cached.isFile || sha256(cached) != d.sha256) {
+                cache.mkdirs()
+                val part = File(cache, d.cacheName + ".part")
+                fetch(d.url, part)
+                val got = sha256(part)
+                if (got != d.sha256) { part.delete(); error("${d.cacheName}: SHA-256 $got, expected ${d.sha256}") }
+                if (!part.renameTo(cached)) { part.copyTo(cached, overwrite = true); part.delete() }
+            }
+            val folder = File(driveC, d.folder)
+            if (!folder.isDirectory) error("no ${d.folder} in the engine's Windows folder")
+            val target = File(folder, "d3dcompiler_47.dll")
+            if (!target.isFile || target.length() != cached.length() || sha256(target) != d.sha256) cached.copyTo(target, overwrite = true)
+            true
+        }.getOrElse { timber.log.Timber.w(it, "SkyrimAYN: shader compiler not installed"); false }
+    }
+
     private fun saved(filesDir: File) = File(filesDir, "modjack/problem_mods.json")
 
     fun parse(json: String): List<Fix>? = runCatching {

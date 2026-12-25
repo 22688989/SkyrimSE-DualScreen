@@ -97,6 +97,14 @@ class ModPreloaderTest {
         assertEquals("dinput8=n,b", SkyrimEngine.dllOverrides("", game))
     }
 
+    /** The shader compiler in the engine's Windows folders replaces an earlier d3dcompiler_47 entry. */
+    @Test fun overrides_shaderCompilerNative() {
+        val game = tmp.newFolder()
+        val o = SkyrimEngine.dllOverrides("d3dcompiler_47=b", game, listOf("d3dcompiler_47")).split(';')
+        assertTrue("d3dcompiler_47=n,b" in o)
+        assertFalse("d3dcompiler_47=b" in o)
+    }
+
     @Test fun overrides_addEngineFixesPreloader_keepOthers_neverDxvk() {
         val game = tmp.newFolder().apply {
             File(this, "D3DX9_42.dll").writeText("x")      // case as some archives ship it

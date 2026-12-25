@@ -86,7 +86,7 @@ jobs:
           --tests 'com.skyrimayn.LinkedListTest' --tests 'com.skyrimayn.Mj*' --tests 'com.skyrimayn.Nx*'
           --tests 'com.skyrimayn.LoadOrder*' --tests 'com.skyrimayn.SksePluginsTest'
           --tests 'com.skyrimayn.GameExitWatchTest' --tests 'com.skyrimayn.WineDialogsTest' --tests 'com.skyrimayn.WineLogTest' --tests 'com.skyrimayn.SkyrimConsoleTest' --tests 'com.skyrimayn.NexusNamesTest' --tests 'com.skyrimayn.GameVersionFitTest' --tests 'com.skyrimayn.KeysPadTest'
-          --tests 'com.skyrimayn.AppErrorsTest' --tests 'com.skyrimayn.EngineSpaceTest' --tests 'com.skyrimayn.GameLanguageTest' --tests 'com.skyrimayn.SetupRenderTest'
+          --tests 'com.skyrimayn.AppErrorsTest' --tests 'com.skyrimayn.EngineSpaceTest' --tests 'com.skyrimayn.GameLanguageTest' --tests 'com.skyrimayn.SetupRenderTest' --tests 'com.skyrimayn.ListFixesShaderTest' --tests 'com.skyrimayn.SkseFailuresTest' --tests 'com.skyrimayn.ModPreloaderTest'
           --tests 'app.gamenative.utils.FileUtilsPatternTest' --tests 'app.gamenative.ui.screen.xserver.XAudioDxSetupSearchTest'
       - uses: actions/upload-artifact@v4
         if: failure()

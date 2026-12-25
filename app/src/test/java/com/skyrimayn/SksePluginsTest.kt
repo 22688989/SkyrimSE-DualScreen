@@ -35,6 +35,14 @@ class SksePluginsTest {
     }
 
     /** A plugin that exports SKSEPlugin_Version as well as the old entry points is current, even if its data is unreadable. */
+    @Test fun onlyDllsWithoutAnySkseEntryPoint_areHelpers() {
+        assertTrue(SksePlugins.isHelper(SksePlugins.Info(setOf("DllGetClassObject", "DllCanUnloadNow"), null)))
+        assertTrue(SksePlugins.isHelper(SksePlugins.Info(emptySet(), null)))
+        assertFalse(SksePlugins.isHelper(SksePlugins.Info(setOf("SKSEPlugin_Load"), null)))
+        assertFalse(SksePlugins.isHelper(SksePlugins.Info(setOf("SKSEPlugin_Query", "SKSEPlugin_Load"), null)))
+        assertFalse(SksePlugins.isHelper(SksePlugins.Info(setOf("SKSEPlugin_Version"), null)))
+    }
+
     @Test fun pluginWithVersionExport_isNotOld_evenWithoutReadableData() {
         val both = setOf("SKSEPlugin_Version", "SKSEPlugin_Query", "SKSEPlugin_Load")
         assertFalse(SksePlugins.isOldBuild(SksePlugins.Info(both, null), "Both.dll"))

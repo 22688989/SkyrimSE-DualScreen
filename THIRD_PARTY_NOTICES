@@ -554,6 +554,10 @@ don't ask them, or a list's author, for help with it.
 `ListFixes.kt` follows [Jackify](https://github.com/Omni-guides/Jackify) (GPL-3.0) and reads its list of mods that need a fix
 (`manifests/problem_mods.json`). This app isn't made or supported by Jackify's author.
 
+Like Jackify, the app puts [Mozilla's fxc2](https://github.com/mozilla/fxc2) copies of Microsoft's `d3dcompiler_47.dll` into the
+engine's Windows folders for Community Shaders. They are downloaded from that repository on the device, checked against
+the SHA-256 Jackify uses, and never shipped with the app.
+
 ## Vortex
 
 `NxCollection.kt` follows the collection format and install rules of [Vortex](https://github.com/Nexus-Mods/Vortex) by Nexus Mods

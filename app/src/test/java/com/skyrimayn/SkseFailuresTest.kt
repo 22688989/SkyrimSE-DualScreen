@@ -28,6 +28,17 @@ class SkseFailuresTest {
         )
     }
 
+    /** IGNORE HELPER DLLS: a DLL that isn't an SKSE plugin (Crash Logger's msdia140.dll) gets no notice; real problems still do. */
+    @Test fun helperDlls_areLeftOut() {
+        val log = listOf(
+            "plugin msdia140.dll (00000000  00000000) no version data 0 (handle 0)",
+            "plugin NoVer.dll (00000000 NoVer 00000000) no version data 0 (handle 0)",
+        )
+        assertEquals(listOf("NoVer.dll is made for an older Skyrim: get the file marked RECOMMENDED FOR YOUR GAME"),
+            NotificationFeed.skseFailures(log) { it.equals("msdia140.dll", true) })
+        assertEquals(2, NotificationFeed.skseFailures(log).size)
+    }
+
     @Test fun cleanLog_reportsNothing() {
         assertEquals(emptyList<String>(), NotificationFeed.skseFailures(listOf(
             "plugin SkyrimAYN.dll (00000001 SkyrimAYN 00000014) loaded correctly (handle 2)",

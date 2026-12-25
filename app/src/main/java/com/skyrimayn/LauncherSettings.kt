@@ -53,10 +53,12 @@ object LauncherSettings {
     fun cpuListFor(power: String) = if (power == "Cool") "0,1,2,3,4,5,6" else "0,1,2,3,4,5,6,7"
     val translator = Choice("translator", "CPU translator", listOf("FEX", "Box64"), "FEX")
     val companion = Choice("companion", "Bottom-screen companion", listOf("On", "Off"), "On")
-    /** Quicksave and close Skyrim if the Thor stays dangerously hot (Advanced; off for people pushing settings). */
+    /** Quicksave and close Skyrim if the Thor stays dangerously hot (Performance; off for people pushing settings). */
     val heatGuard = Choice("heat_guard", "Overheat protection", listOf("On", "Off"), "On")
-    /** Keep Wine's own log for bug reports (Advanced). Off: release builds keep nothing from Wine. */
+    /** Keep Wine's own log for bug reports (Troubleshooting). Off: release builds keep nothing from Wine. */
     val wineLog = Choice("wine_log", "Wine log", listOf("Off", "On"), "Off")
+    /** On: SKSE's log lines for DLLs that aren't SKSE plugins (helpers such as msdia140.dll) give no notice. Real plugin problems still do. */
+    val skseHelpers = Choice("skse_helpers", "Ignore helper DLLs", listOf("On", "Off"), "On")
 
     // In-game settings (the companion's settings panel).
     val hudCompass = Choice("hud_compass", "Game compass", listOf("Shown", "Hidden"), "Shown")

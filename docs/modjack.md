@@ -2,7 +2,7 @@
 
 ModJack is the part of this SkyrimSE-DualScreen fork that downloads, installs and plays Wabbajack lists and Nexus collections on the device. This page covers day-to-day use, where files are kept, and known behavior. The feature overview is in the README.
 
-Applies to Skyrim Special Edition 1.7.104 and the `modjack` branch, December 20, 2026.
+Applies to Skyrim Special Edition 1.7.104 and the `modjack` branch, December 25, 2026.
 
 ## Installing and updating the app
 
@@ -143,6 +143,25 @@ The intro can look almost normal with both.
 
 The MODS tab shows the mods of the list in use. MOD LISTS shows the installed lists.
 
+## The gear menus
+
+Both gear menus are sorted by category.
+
+| Menu | Categories |
+|---|---|
+| Launcher (bottom screen, before playing) | GAME (language, Skyrim folder), DISPLAY, PERFORMANCE (stats, frame generation, Lossless Scaling, overheat protection), GRAPHICS (CPU translator, graphics driver, import driver), DUAL SCREEN, ACHIEVEMENTS, UPDATES, TROUBLESHOOTING |
+| In game (the gear on the bottom screen) | GAME (quicksave, wait, quit), GAME HUD, PERFORMANCE, DUAL SCREEN (pause in menus, sounds, haptics, dimming, console tab, keyboard button), ACHIEVEMENTS, TROUBLESHOOTING, PLUGINS LOADED BY THE GAME |
+
+TROUBLESHOOTING holds WINE LOG, IGNORE HELPER DLLS, REPORT A PROBLEM and, on the launcher, DIAGNOSTICS. WINE LOG is only on the launcher, because it applies from the next start.
+
+**IGNORE HELPER DLLS** (On by default): some mods put DLLs into `Data/SKSE/Plugins` that aren't SKSE plugins but files another plugin loads by itself, such as Crash Logger's `msdia140.dll`. SKSE still lists them as "no version data", which used to show as "made for an older Skyrim". With the switch on, a DLL with none of SKSE's entry points gives no notice. A real plugin that fails, for example one made for an older Skyrim or one that needs a newer Address Library, still does.
+
+## Community Shaders
+
+Community Shaders builds its shaders when Skyrim starts, with Microsoft's shader compiler. Wine's own copy can't build them all, which shows as "3450 shaders failed to compile". Before every start the app puts Mozilla's build of that compiler (`d3dcompiler_47.dll`) into the engine's Windows folders, as Jackify does on Linux. It is downloaded once from GitHub and only used when its SHA-256 matches Jackify's. Without a connection on the first start, Skyrim starts with Wine's own copy and the app tries again next time.
+
+The first start with Community Shaders takes longer while the shaders are built. Esc skips that.
+
 ## Console tab
 
 An optional tab on the bottom screen for Skyrim's console. It's off by default and only there while playing.
@@ -207,10 +226,12 @@ All three are Wabbajack lists, not Nexus collections.
 | The downloaded mods can't be found | Installed mods are in private storage. The archives are in the download folder | Look for `modjack_downloads` at the top of each storage |
 | The on-screen keyboard can't type capitals or symbols like `!` in the game, for example in a character's name | A bug in the original app: Shift never reached Skyrim | Update the app to a build from December 20, 2026 or later. The fix isn't confirmed on a Thor yet |
 | Anniversary Edition content downloads again | It was downloaded with mods on, then the app was uninstalled | See Anniversary Edition content |
+| Community Shaders: "3450 shaders failed to compile" | Wine's own shader compiler can't build them | Update the app and start with Wi-Fi on once, so it can get the compiler. Not yet confirmed on a Thor |
+| "msdia140.dll is made for an older Skyrim" | Crash Logger's helper file, which isn't a mod. SKSE lists it anyway | Update the app. IGNORE HELPER DLLS (On) hides the notice. Nothing needs fixing |
 
 ### Reporting a problem
 
-1. Turn on WINE LOG and make the problem happen again.
+1. Turn on WINE LOG (launcher ⚙ > TROUBLESHOOTING) and make the problem happen again.
 2. Tap REPORT A PROBLEM. It saves a zip in the Download folder.
 3. Note what both screens showed and what you did just before.
 
@@ -234,3 +255,5 @@ The full test list is in the [project plan](modjack-plan.md).
 | Large lists, such as Tuxborn | Not tested yet |
 | Renaming `ModJack downloads` to `modjack_downloads` | Only in automated tests |
 | TEXTURE SIZE | Only in automated tests |
+| Community Shaders' shader compiler | Only in automated tests |
+| IGNORE HELPER DLLS | Only in automated tests |

@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 24, 2026. `modjack` is now built on Plus-Cloud's 1.1.0 (`1de35fe`), with the fork's commits replayed on top (see Decisions). The build of that is the next one to test. Before it, the latest build was `1.0.7-mj.23-e6961df`: its keyboard works on the Thor; its touchpad, top-screen touch and the companion's tabs don't.
+Last updated December 25, 2026. `modjack` is built on Plus-Cloud's 1.1.0 (`1de35fe`). The owner tested `1.1.0-mj.25-73cb3ac`: with A Dragonborn's Fate on, the bottom screen works, Community Shaders reported 3450 failed shaders and SKSE's log gave a false notice for `msdia140.dll`; in plain Skyrim the bottom screen's map, inventory and the rest still don't work. This commit adds the shader compiler, IGNORE HELPER DLLS and both gear menus sorted by category; its build is the next one to test.
 
 ## Goal
 
@@ -12,12 +12,12 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 | Part | State |
 |---|---|
-| Public fork, branch `modjack` | Commit `e6961df` builds and passes its tests |
-| APK `1.0.7-mj.23-e6961df` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/50823887683), kept until March 21, 2027 |
-| Original app | No changes on its `main` since December 1, 2026 (`ec62cca`), so the fork is up to date with it |
-| catmona's fork | All seven of its app fixes are in. Nothing newer than November 25, 2026 |
-| On the Thor | Unmodded Skyrim reaches the main menu. A Dragonborn's Fate installed and reached the game, but never yet with SKSE running |
-| The list right now | Has to be installed again: the app was uninstalled before the last update, which deletes installed lists. The archives should still be in the download folder |
+| Public fork, branch `modjack` | Built on Plus-Cloud 1.1.0. Commit `73cb3ac` builds and passes its tests; the commit after it is waiting for its build |
+| APK `1.1.0-mj.25-73cb3ac` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/51616758289), kept until March 24, 2027 |
+| Original app | Plus-Cloud 1.1.0 (December 23, 2026) is the base. How to rebuild on the next release: [Rebuilding ModJack on a new Plus-Cloud release](modjack-rebase.md) |
+| catmona's fork | Its fixes are in, four of them as Plus-Cloud's own versions since 1.1.0. Nothing newer than November 25, 2026 |
+| On the Thor | Unmodded Skyrim reaches the main menu. A Dragonborn's Fate plays with SKSE and the bottom screen works with it (December 25, 2026, mj.25); Community Shaders couldn't build its shaders |
+| The list right now | A Dragonborn's Fate is installed (Extended profile) |
 
 ## What has been built
 
@@ -33,9 +33,11 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Console | Optional CONSOLE tab with common commands |
 | Keyboard | Capitals and symbols reach the game. ON-SCREEN KEYBOARD under ⚙ > GAME was removed on the owner's request; TYPE in the keyboard and mouse panel does the same |
 | Keyboard and mouse | A keyboard button next to the gear on the bottom screen opens KEYBOARD AND MOUSE: keys, sticky Shift, Ctrl and Alt, typing, a touchpad, scrolling and both mouse buttons, sent through the engine's X server. For mod windows such as Community Shaders' menu or OAR's editor. It measures the space it gets: keys and touchpad on one tab when they fit, otherwise KEYS, MOUSE and NUMBERS tabs. The Thor's bottom screen is 3.92 inches, 1080 by 1240 pixels; the size Android gives the app there isn't known, so it isn't hard-coded |
-| Build versions | GitHub builds get the version `1.0.7-mj.<run number>-<commit>`, from `GITHUB_RUN_NUMBER` and `GITHUB_SHA`. The artifact is `ModJack-<version>` and the APK inside `ModJack-<version>.apk`; the start screen, Android's app info and problem reports show the same. The run number is the private repository's for the APK; the public run gets its own number. `versionCode` stays 117, so every build installs over the last. A local build stays `1.0.7` |
+| Build versions | GitHub builds get the version `1.1.0-mj.<run number>-<commit>`, from `GITHUB_RUN_NUMBER` and `GITHUB_SHA`. The artifact is `ModJack-<version>` and the APK inside `ModJack-<version>.apk`; the start screen, Android's app info and problem reports show the same. The run number is the private repository's for the APK; the public run gets its own number. `versionCode` is Plus-Cloud's 118, so every build installs over the last. A local build stays `1.1.0` |
 | Keyboard button switch | ⚙ > KEYBOARD AND MOUSE (On by default) hides or shows the keyboard button next to the gear |
-| Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings |
+| Jackify's fixes | Folders some mods can't make under Wine, mods known not to work, display settings, and Community Shaders' shader compiler: Mozilla's fxc2 `d3dcompiler_47.dll` in the engine's system32 and syswow64 before every start, checked against Jackify's SHA-256, with `d3dcompiler_47=n,b` |
+| IGNORE HELPER DLLS | ⚙ > TROUBLESHOOTING, On by default. SKSE's log lines for DLLs with none of SKSE's entry points (Crash Logger's `msdia140.dll`) give no MOD DIDN'T LOAD notice; real plugin problems still do |
+| Gear menus | Both sorted by category, launcher and in game; ADVANCED is gone. The order is in [modjack-rebase.md](modjack-rebase.md) |
 | catmona's fixes | Load order on import, `.esl` order, helper DLLs, faster launch, game-exit message, pad answers Windows dialogs, WINE LOG |
 | Texture size | TEXTURE SIZE (Full, 4K, 2K, 1K) on a Wabbajack list's download page. Larger textures lose their largest sizes while they're written, also those that go into archives the list builds |
 | Security | Nexus key kept encrypted. GameNative's analytics, feedback dialog and AI debug offer off. The build stops if `gradle-wrapper.jar` isn't Gradle's own |
@@ -45,6 +47,9 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Decision | Reason |
 |---|---|
 | Plus-Cloud is the base (December 24, 2026) | `modjack` was rebuilt on Plus-Cloud's 1.1.0 and the fork's commits replayed on top (the owner's choice over a merge). Where both changed the same thing, Plus-Cloud's version is used: load orders and imported lists, helper DLLs, the DXSETUP search, the Steam download folder `SkyrimSE-DualScreen`, the game language (also for lists), and the way tests skip Windows. ModJack's list rules (its own plugins.txt, the author's order, unnamed plugins off) and catmona's rule that a DLL exporting SKSEPlugin_Version is never old were added on top. Four of catmona's commits had nothing left after that and dropped out: helper DLLs, the old-style test plugin, imported load orders and Windows tests. Version 1.1.0, code 118 |
+| Shader compiler as Jackify does it (December 25, 2026) | The owner's choice over putting it in a list's folder only: it goes into the engine's Windows folders and applies to every start, also plain Skyrim |
+| IGNORE HELPER DLLS as a switch (December 25, 2026) | The owner's choice: a switch for ignoring only DLLs that aren't SKSE plugins, under TROUBLESHOOTING. The owner didn't name a default: it is On, so the false notice is gone without changing a setting |
+| Gear menus by category (December 25, 2026) | The owner's request, for both menus. Moving Plus-Cloud's rows costs conflicts at the next rebuild; the owner accepted that, and [modjack-rebase.md](modjack-rebase.md) says how to repeat it |
 | Edit the dual-screen app, not run Jackify in DroidDeck | The owner's choice. Jackify is a Linux PC program that needs Steam and Protontricks |
 | Build a list's game folder from links, without Mod Organizer | Nothing is copied twice and the list's own files stay unchanged |
 | Installed mods on internal storage only | The original app's own test: about 225 seconds to the menu from shared storage, 38 from app storage, with 26 mods |
@@ -75,15 +80,17 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | SKSE shown as `7d ee b7 7deeb793-fe96` | Inferred: Nexus gives a storage ID instead of a file name | Fixed in code, not confirmed yet |
 | SKSE couldn't be installed while a list was in use | Mistake in the first SKSE build | Fixed in code, not confirmed yet |
 | Anniversary Edition content downloads again after a reinstall | With mods on, it goes into the app's storage | Not changed. The reference describes how to keep it |
-| Keyboard and mouse panel: keys work, the touchpad moves no pointer, also with the mouse sent through GameNative's Windows-side handler (reported again December 21, 2026). Touch on the top screen doesn't work either, in or out of the panel. The companion's tabs and map don't work | Not known. No fork commit changes the top screen's touch handling: TouchpadView is as Plus-Cloud first committed it. The companion's tabs wait for the game plugin (SkyrimAYN.dll) to report the player, and the keyboard needs no plugin, so the plugin not reporting would explain the tabs (inferred). The Windows-side handler drops mouse events until winhandler.exe has answered | Seen in plain Skyrim without mods, so no list or mod is involved. The app copies the plugin in before every start, with mods on or off (`MainActivity.play`). The app now logs each change in the plugin link (`SkyrimAYN: link ...`: no file, no permission, waiting, live, stale, and whether a player is reported). Needs a report with WINE LOG from that build |
+| Community Shaders: "3450 shaders failed to compile" (December 25, 2026, mj.25, A Dragonborn's Fate) | Inferred: Wine's own `d3dcompiler_47.dll` lacks shader models Community Shaders uses. Jackify replaces it with Mozilla's fxc2 build for this reason (its `tool_config_service.py`) | Fixed in code, not confirmed yet |
+| "msdia140.dll is made for an older Skyrim" (December 25, 2026, mj.25) | Crash Logger's helper DLL, not a plugin. SKSE logs it as "no version data", and `NotificationFeed.skseFailures` turned that into the notice | IGNORE HELPER DLLS, not confirmed yet |
+| Keyboard and mouse panel: keys work, the touchpad moves no pointer, also with the mouse sent through GameNative's Windows-side handler (reported again December 21, 2026). Touch on the top screen doesn't work either, in or out of the panel. The companion's tabs and map don't work | Not known. No fork commit changes the top screen's touch handling: TouchpadView is as Plus-Cloud first committed it. The companion's tabs wait for the game plugin (SkyrimAYN.dll) to report the player, and the keyboard needs no plugin, so the plugin not reporting would explain the tabs (inferred). The Windows-side handler drops mouse events until winhandler.exe has answered | Seen in plain Skyrim without mods, so no list or mod is involved. The app copies the plugin in before every start, with mods on or off (`MainActivity.play`). The app now logs each change in the plugin link (`SkyrimAYN: link ...`: no file, no permission, waiting, live, stale, and whether a player is reported). Needs a report with WINE LOG from that build. December 25, 2026 (mj.25): with A Dragonborn's Fate on, the bottom screen works; in plain Skyrim, after loading an old save, map, inventory and the rest still don't. With a list on, the game starts through SKSE, which loads the plugin; in plain Skyrim it starts `SkyrimSE.exe` and the app's `dinput8.dll` has to load the plugin (`SkyrimEngine.configureContainer`), so that path is the suspect (inferred). Needs a plain Skyrim report with WINE LOG |
 
 ## Next steps
 
 ### 1. Finish the A Dragonborn's Fate test
 
-1. Install `ModJack-1.0.7-mj.23-e6961df` (private run 50823887683), over the current app if there is one. Don't uninstall.
-2. MODJACK > GET A WABBAJACK LIST > A Dragonborn's Fate. Choose the same storage as before, then START DOWNLOAD. It should find the old archives and download little.
-3. PLAY THIS LIST, choose A Dragonborn's Fate Extended, press Play and start a **new game**.
+1. Install the newest build, over the current app. Don't uninstall.
+2. Start A Dragonborn's Fate with Wi-Fi on, so the shader compiler can be downloaded. Community Shaders should build its shaders without the "failed to compile" message, and no notice should name `msdia140.dll`.
+3. Turn on WINE LOG, start plain Skyrim (PLAY WITH MODS Disabled), load a save, try the map tab and send REPORT A PROBLEM's zip.
 4. Go through tests 1 to 10 below.
 
 If it fails: turn on WINE LOG, make it happen again, tap REPORT A PROBLEM, and bring the zip and a photo to the session. The first start with SKSE may be slow or crash, because the list's SKSE plugins load for the first time.
@@ -152,6 +159,9 @@ Fill in the result and date after each one.
 | 18 | Tuxborn Low Only | Installs and starts | |
 | 19 | Nexus key encrypted | After updating, still signed in to Nexus, and a Nexus download works. After closing and opening the app, still signed in | |
 | 20 | TEXTURE SIZE | 2K chosen before START DOWNLOAD. The log says textures over 2K are made smaller, CHECK reports all files fine, and the game shows no missing or purple textures | |
+| 22 | Community Shaders | A Dragonborn's Fate with Wi-Fi on: no "shaders failed to compile", and the log says `shader compiler in place` | |
+| 23 | IGNORE HELPER DLLS | No notice names `msdia140.dll`. With the switch Off, it comes back | |
+| 24 | Gear menus | Both menus show their categories, every earlier setting is still there, and WINE LOG is under TROUBLESHOOTING | |
 | 21 | Keyboard and mouse | The keyboard button next to the gear opens the panel at the main menu and in game. The key a mod names (End for Community Shaders, for example) opens its window, the pointer moves on the touchpad, LEFT CLICK presses its buttons, Esc closes it. Note which tabs the panel shows on the Thor, and whether every key is readable | |
 
 ## Known limits

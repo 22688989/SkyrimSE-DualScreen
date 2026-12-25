@@ -57,16 +57,29 @@ object SkyrimEngine {
     /** Proxy/preloader DLLs mods drop next to SkyrimSE.exe; when present, Wine must load them instead of its own. */
     private val PRELOADER_DLLS = listOf("d3dx9_42", "version", "winhttp", "winmm", "dsound", "xinput1_3")
 
-    /** [existing] overrides plus n,b for our dinput8 and any preloader DLL found in [gameDir] (replacing earlier entries). */
-    internal fun dllOverrides(existing: String, gameDir: File?): String {
+    /**
+     * [existing] overrides plus n,b for our dinput8, any preloader DLL found in [gameDir] and [alsoNative] (DLLs put in
+     * the engine's Windows folders, such as the shader compiler), replacing earlier entries.
+     */
+    internal fun dllOverrides(existing: String, gameDir: File?, alsoNative: List<String> = emptyList()): String {
         val present = gameDir?.listFiles()?.map { it.name.lowercase() }?.toSet().orEmpty()
         // An old-Skyrim EngineFixes.dll would be loaded by Engine Fixes' preloader and quit Skyrim at start:
         // use Wine's own d3dx9_42 instead, so the preloader stays out and SKSE just skips the old plugin.
         val skipped = if (gameDir != null && SksePlugins.engineFixesOld(gameDir)) setOf("d3dx9_42") else emptySet()
-        val native = listOf("dinput8") + PRELOADER_DLLS.filter { "$it.dll" in present && it !in skipped }
+        val native = listOf("dinput8") + PRELOADER_DLLS.filter { "$it.dll" in present && it !in skipped } + alsoNative
         return (existing.split(';').map { it.trim() }
             .filter { o -> o.isNotEmpty() && (native + skipped).none { o.lowercase().startsWith("$it=") } } +
             native.map { "$it=n,b" } + skipped.map { "$it=b" }).joinToString(";")
+    }
+
+    /** Downloads [url] to [dest] over HTTPS (the shader compiler). */
+    private fun fetchFile(url: String, dest: File) {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 15_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
+        try {
+            if (conn.responseCode != 200) throw java.io.IOException("HTTP ${conn.responseCode} for $url")
+            conn.inputStream.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
+        } finally { conn.disconnect() }
     }
 
     private val scope = AppErrors.scope("the game engine", Dispatchers.IO)
@@ -671,12 +684,17 @@ object SkyrimEngine {
         // DLLs in the game folder that must win over Wine's own: our dinput8.dll (loads the companion plugin)
         // and mod preloaders, e.g. SSE Engine Fixes part 2's d3dx9_42.dll ("did not pre-load" otherwise).
         // Never d3d11/dxgi: those are DXVK's.
-        env.put("WINEDLLOVERRIDES", dllOverrides(env.get("WINEDLLOVERRIDES"), (ModOverlay.activeDir() ?: GameFolder.dir.value)?.let(::File)))
+        // Community Shaders' shaders only compile with Microsoft's compiler, as Jackify sets it up. Every start, for
+        // every game: an engine update can put Wine's own copy back. Without a connection the game starts as before.
+        val compiler = ListFixes.installShaderCompiler(File(context.filesDir, "modjack/shader_compiler"), File(c.rootDir, ".wine/drive_c"), ::fetchFile)
+        Timber.i("SkyrimAYN: shader compiler ${if (compiler) "in place" else "not installed, Wine's own is used"}")
+        val alsoNative = if (compiler) listOf(ListFixes.SHADER_COMPILER_DLL) else emptyList()
+        env.put("WINEDLLOVERRIDES", dllOverrides(env.get("WINEDLLOVERRIDES"), (ModOverlay.activeDir() ?: GameFolder.dir.value)?.let(::File), alsoNative))
         Timber.i("SkyrimAYN: WINEDLLOVERRIDES=${env.get("WINEDLLOVERRIDES")}")
         c.setEnvVars(env.toString())
         c.saveData()
         // Wine's log (Android/data/<package>/files/wine_logs): always in debug builds, and in release builds when the
-        // player turns on WINE LOG (Launcher › Advanced) so a bug report carries it.
+        // player turns on WINE LOG (Launcher › Troubleshooting) so a bug report carries it.
         val wineLog = WineLog.wanted(app.gamenative.BuildConfig.DEBUG, LauncherSettings.get(LauncherSettings.wineLog))
         PrefManager.enableWineDebug = wineLog
         if (!wineLog) WineLog.clear(WineLog.dir(context))
@@ -721,7 +739,7 @@ object SkyrimEngine {
     /**
      * Watches the Thor's temperatures while Skyrim runs. The chip throttles itself long before real damage,
      * but sitting at its limit wears the battery and gets uncomfortably hot, so past [HEAT_LIMIT_C] for a
-     * while we quicksave (F5), close the game and say why on the launcher. Off in Launcher › Advanced.
+     * while we quicksave (F5), close the game and say why on the launcher. Off in Launcher › Performance.
      */
     private fun startHeatGuard() {
         heatJob?.cancel()
@@ -750,7 +768,7 @@ object SkyrimEngine {
                     delay(1000)
                     launchNotice.value = "Skyrim was closed to protect your Thor: it stayed at $t°C. " +
                         (if (saved == 0) "Your game was saved first (\"Overheat Save\" in Load). " else "") +
-                        "Let it cool down; Power › Balanced runs cooler. (Launcher › Advanced › Overheat protection)"
+                        "Let it cool down; Power › Balanced runs cooler. (Launcher › Performance › Overheat protection)"
                     quitGame()
                     return@launch
                 }

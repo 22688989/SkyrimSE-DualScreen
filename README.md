@@ -60,7 +60,7 @@ After you've signed in to Steam once, you can also play offline. The app checks 
   - **off:** the effects that cost the most for the least, namely ambient occlusion, god-rays, reflections, big shadow maps and TAA;
   - **no depth-of-field blur**, so distant scenery stays sharp. (Skyrim needs its depth-of-field setting on for quicksaves and autosaves to work, so the app keeps it on and removes the blur itself.)
 - **Performance stats:** turn on in the launcher or the bottom screen's ⚙ to see FPS, CPU/GPU load and temperatures on the game screen. Values are white and turn red as they get worse.
-- **Overheat protection** (Launcher › Advanced, on by default): if the Thor stays above 95°C, Skyrim saves ("Overheat Save") and closes so it can cool down.
+- **Overheat protection** (Launcher › Performance, on by default): if the Thor stays above 95°C, Skyrim saves ("Overheat Save") and closes so it can cool down.
 - **Frame generation:** copy `Lossless.dll` from your own Lossless Scaling (Steam, on your PC) to the Thor, then add it in Launcher › Performance › Lossless Scaling DLL and set Frame Gen to 2X. Expect about 90 FPS on screen from about 45 real frames, with a little extra input delay.
 - **Sleep:** press the power button any time. Skyrim freezes (no CPU use, no heat) and carries on when you wake the Thor.
 - **Game HUD:** hide the game's compass or health bars from the bottom screen's ⚙ if you'd rather use the companion.
@@ -101,7 +101,7 @@ Mods the list ships switched off can be installed too (MODS THE LIST HAS OFF) an
 
 **SKSE in a list:** a list can keep SKSE in any folder for copying by hand. A Dragonborn's Fate keeps SKSE 2.3.1 for 1.7.104 in `__Files Requiring Manual Install`. The app finds it by `skse64_loader.exe`, whatever the folder is called, and puts it in place. A list without SKSE uses the one installed with SCRIPT EXTENDER.
 
-**From Jackify:** folders some mods can't make under Wine are made for them, mods Jackify marks as not working are left out, and SSE Display Tweaks gets the launcher's resolution.
+**From Jackify:** folders some mods can't make under Wine are made for them, mods Jackify marks as not working are left out, and SSE Display Tweaks gets the launcher's resolution. Before every start, the engine gets the shader compiler Community Shaders needs (Mozilla's build of Microsoft's `d3dcompiler_47.dll`, downloaded once from GitHub and checked against Jackify's SHA-256), as Jackify sets it up.
 
 **Not included:** making lists (Wabbajack's compiler), lists for other games or other Skyrim versions, Mod Organizer and PC tools, buying or downloading Creations, and repairing the game's own files. Steam shortcuts, Proton prefixes and Windows components, which Jackify sets up, are this app's own job already.
 
@@ -109,7 +109,7 @@ Mods the list ships switched off can be installed too (MODS THE LIST HAS OFF) an
 
 **Running a list well on the Thor:** the launcher's settings work for lists too. For heavy lists, try Resolution 480p or 360p with Upscaling (AMD FSR), Power › Balanced (40 FPS), Graphics › Thor and TEXTURE SIZE 2K. CPU translator is FEX by default, and Box64 is there to try if a list misbehaves. These haven't been measured with a large list yet.
 
-**Privacy and security:** the Nexus API key is kept encrypted with Android's keystore. The app sends no usage data: GameNative's analytics, its game feedback dialog and its AI debug offer are switched off. It only talks to Steam, Nexus Mods, Wabbajack's servers, GitHub, the download sites a list names, and GameNative's servers for the game engine. List files are checked against the list's hash, and Nexus downloads use HTTPS. The build stops if Gradle's wrapper isn't Gradle's own. A ClamAV scan on December 21, 2026 (about 3.6 million signatures) found nothing in the APK or the code. GameNative's closed libraries can't be looked into.
+**Privacy and security:** the Nexus API key is kept encrypted with Android's keystore. The app sends no usage data: GameNative's analytics, its game feedback dialog and its AI debug offer are switched off. It only talks to Steam, Nexus Mods, Wabbajack's servers, GitHub, the download sites a list names, and GameNative's servers for the game engine. List files are checked against the list's hash, and Nexus downloads use HTTPS. The shader compiler is only used when its SHA-256 matches. The build stops if Gradle's wrapper isn't Gradle's own. A ClamAV scan on December 21, 2026 (about 3.6 million signatures) found nothing in the APK or the code. GameNative's closed libraries can't be looked into.
 
 **Status:** testing on an AYN Thor Max is under way. Updating over the old app works. Next are A Dragonborn's Fate with its Extended profile, then the Nexus collection Immersive & Adult. The full test list is in the [project plan](docs/modjack-plan.md).
 

@@ -32,7 +32,7 @@ f = m[m.index('    fun parseNexusName('):]
 f = f[:f.index('\n    }\n') + 7]
 open(sys.argv[3] + '/ModManager.kt', 'w').write('package com.skyrimayn\ninternal object ModManager {\n    const val ROOT = "<root>/"\n' + f + '}\n')
 P
-tests=("$T"/LinkedListTest.kt "$T"/Mj*Test.kt "$T"/Nx*Test.kt "$T"/NexusNamesTest.kt "$T"/KeysPadTest.kt)
+tests=("$T"/LinkedListTest.kt "$T"/ListFixesShaderTest.kt "$T"/Mj*Test.kt "$T"/Nx*Test.kt "$T"/NexusNamesTest.kt "$T"/KeysPadTest.kt)
 java -Xmx3g -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn -no-stdlib -no-reflect -cp "$libs" -d "$out/classes" \
     tools/modjack/stubs/*.kt "$out"/*.kt "$M/FomodEnvironment.kt" "$S/LinkedList.kt" "$S/ListFixes.kt" "$S"/Mj*.kt "$S/NxCollection.kt" "$S/NexusNames.kt" "$S/KeysPad.kt" "${tests[@]}"
 names=(); for t in "${tests[@]}"; do names+=("com.skyrimayn.$(basename "$t" .kt)"); done
