@@ -24,6 +24,7 @@
 - ⚙ > KEYBOARD AND MOUSE hides or shows the keyboard button.
 - ON-SCREEN KEYBOARD is gone from ⚙ > GAME. To name a character or type anything else, use TYPE in the keyboard and mouse panel.
 - Every build has its own version, such as `1.1.0-mj.42-abc1234` (build number and commit). The download, the APK, the start screen and problem reports show it.
+- A build in a public repository offers its APK too, if the repository has the signing key.
 - GameNative's game feedback dialog and AI debug offer no longer appear after a game. Both sent data to GameNative's servers.
 - **Community Shaders' shaders compile** ("3450 shaders failed to compile"). As Jackify does, the engine gets Mozilla's build of Microsoft's shader compiler `d3dcompiler_47.dll` before every start, downloaded once and checked against Jackify's SHA-256. Without a connection the game starts with Wine's own as before.
 - **IGNORE HELPER DLLS** (⚙ > TROUBLESHOOTING, On by default): DLLs that aren't SKSE plugins at all, such as Crash Logger's `msdia140.dll`, no longer give a false "made for an older Skyrim" notice. Real plugin problems still do.

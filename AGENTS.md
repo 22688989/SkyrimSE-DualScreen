@@ -15,8 +15,8 @@ Start with `git pull`: another agent or session may have pushed since.
 
 ## Rules that don't change
 
-1. Work on the `modjack` branch, and push there even if the session starts on a branch of its own. Only `modjack` starts a build. The public fork `22688989/SkyrimSE-DualScreen` is the main copy. `22688989/SkyrimSE-DualScreen-private` holds the same commits and only builds the APK. Never commit to it alone.
-2. Never publish the APK: no release, no artifact on the public repository. It packs GameNative libraries marked "Proprietary, all rights reserved" (`THIRD_PARTY_NOTICES`). They were in the original app; the fork adds none. GameNative's developers gave permission to share them on December 21, 2026 (see `docs/modjack-plan.md`, step 5), but publishing still waits for the owner's decision; this rule only changes when the owner says so.
+1. Work on the `modjack` branch, and push there even if the session starts on a branch of its own. Only `modjack` starts a build. The public fork `22688989/SkyrimSE-DualScreen` is the main copy. `22688989/SkyrimSE-DualScreen-private` holds the same commits and builds the owner's APK. The owner is making it public, because GitHub's standard machines are free for public repositories, so treat it as public whatever its name says. Never commit to it alone.
+2. The APK may be offered as a build artifact, also on a public repository (the owner's decision, December 26, 2026). Don't make a release: that waits for the owner's decision. The APK packs GameNative libraries marked "Proprietary, all rights reserved" (`THIRD_PARTY_NOTICES`). They were in the original app; the fork adds none. GameNative's developers gave permission to share them on December 21, 2026 (see `docs/modjack-plan.md`, step 5). This rule only changes when the owner says so.
 3. Never change `applicationId` (`com.skyrim.ayn`) or the signing key. Android would then need an uninstall, which deletes installed lists. Closed libraries also rely on the ID.
 4. The key is the repository secret `FORK_KEYSTORE`. Never print it, commit it or ask for it in a chat.
 5. Only Skyrim 1.7.104 and SKSE 2.3.1 (Nexus mod 30379). Never bundle SKSE or Skyrim files.
@@ -29,14 +29,14 @@ Start with `git pull`: another agent or session may have pushed since.
 
 ## Privacy
 
-The public fork can be read by anyone, and so can its commits, issues and build logs. Deleting a file later doesn't remove it from the history.
+Both repositories count as public: anyone can read their commits, issues and build logs, and anyone signed in to GitHub can download their build artifacts. Deleting a file later doesn't remove it from the history.
 
 1. Nothing about the owner goes into the repositories: no name, email address, location, family, other accounts, device serial numbers or photos of their surroundings. In documents, the owner is "the owner", and the device is "an AYN Thor Max".
 2. Commit as the coding agent (for Claude, `Claude <noreply@anthropic.com>`), never under the owner's name or address. Check `git config user.name` and `git config user.email` before the first commit of a session.
 3. Report zips and photos from the owner stay out of the repositories. When a test needs a real log, copy only the lines that matter, and replace account names, Steam IDs, Nexus user names, IP addresses and file paths with a user name in them by made-up values.
 4. Nexus API keys, Steam sign-ins, tokens and passwords are never written to code, tests, documents, commit messages or build logs. Test data uses made-up values. The workflow never prints a secret or the whole environment.
 5. Before adding a screenshot, check it for user names, save names, notifications and account details.
-6. REPORT A PROBLEM opens the issue form of the repository the APK was built in (`REPO`, from `GITHUB_REPOSITORY`). For the owner's APK that is the private repository. Don't point it at the public fork.
+6. REPORT A PROBLEM opens the issue form of the repository the APK was built in (`REPO`, from `GITHUB_REPOSITORY`). For the owner's APK that is `22688989/SkyrimSE-DualScreen-private`. Don't point it at the public fork. Once that repository is public, anyone can read those issues and the report zips attached to them, and a zip lists mods and save file names.
 7. catmona's and Plus-Cloud's names and addresses in their own commits stay as they are (rule 9). They are theirs, not the owner's.
 8. Before every push, search what you are adding:
 
@@ -52,7 +52,7 @@ The public fork can be read by anyone, and so can its commits, issues and build 
 
 - `tools/modjack/test.sh` runs the mod code's tests in under a minute, without the Android SDK. Run it before every commit.
 - It can't compile the Compose screens, `ModManager`, `ModOverlay` or `SkyrimEngine`. Only the GitHub build does, so a change isn't done until that has passed.
-- Pushing `modjack` starts `.github/workflows/build-apk.yml`. The public run compiles and runs the tests. The private run compiles and offers the APK as the artifact `ModJack-<version>`, about 20 minutes later. GitHub builds get the version `1.1.0-mj.<run number>-<commit>` (`app/build.gradle.kts`); the APK file, the artifact and the app show it. Name that version in every APK message.
+- Pushing `modjack` starts `.github/workflows/build-apk.yml`. A run in a public repository compiles, runs lint and the tests; in a private one it only compiles. Either offers the APK as the artifact `ModJack-<version>` if the repository has the secret `FORK_KEYSTORE`. The APK is uploaded before the tests run, so check that the whole run passed before handing it over. GitHub builds get the version `1.1.0-mj.<run number>-<commit>` (`app/build.gradle.kts`); the APK file, the artifact and the app show it. Name that version in every APK message.
 - Push the same commit to both:
 
   ```bash
@@ -60,7 +60,7 @@ The public fork can be read by anyone, and so can its commits, issues and build 
   ```
 
 - A commit that only changes documents or `tools/` gets `[skip ci]` in its message: no build is needed.
-- `tools/modjack/watch-build.sh [owner/repo]` waits for the build of the current commit and shows errors. The private run must print the same fingerprint for `APK` and `key`, starting with `cc2033636ba6`.
+- `tools/modjack/watch-build.sh [owner/repo]` waits for the build of the current commit and shows errors. A run that offers an APK must print the same fingerprint for `APK` and `key`, starting with `cc2033636ba6`.
 - Private machines have 2 CPUs and 8 GB. The build compiles first and packs afterwards for that reason. Don't merge the two steps or lower Kotlin's 6 GB.
 - If a build stops before compiling because a plugin or dependency couldn't be downloaded, rerun it before looking for a cause in the code.
 - Name new test classes in the workflow's `--tests` list, or they don't run.

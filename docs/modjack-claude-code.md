@@ -13,7 +13,7 @@ Everything a new session needs is in your fork, on the `modjack` branch. Nothing
 | Status, decisions, problems, next steps, test list | `docs/modjack-plan.md` |
 | How ModJack works, file locations, solving problems | `docs/modjack.md` |
 | Test, build-watch and Word scripts | `tools/modjack/` |
-| APK builds | Your private repository, `22688989/SkyrimSE-DualScreen-private` |
+| APK builds | `22688989/SkyrimSE-DualScreen-private`, which you're making public so its builds are free |
 | Signing key | The secret `FORK_KEYSTORE` in both repositories, and the file `FORK_KEYSTORE.txt` you got in this chat |
 
 What doesn't carry over: the chat itself, the photos you sent and the old patch files (v1 to v6). The fork replaces the patches, and what the photos showed is in the plan.
@@ -59,7 +59,7 @@ Start a new session for each problem or feature. Short sessions stay accurate, a
 | Report a test | "Tests 2 to 6 in docs/modjack-plan.md worked, 7 failed. Update the plan, then find the cause of 7." Add the photo and what you did just before |
 | Report a crash | "Extended crashes after the Bethesda logo. WINE LOG was on." Add the report zip from your Download folder |
 | Add a feature | "I want ... Check the plan for conflicts, tell me how you'd do it, then wait for my OK." |
-| Get an APK | "Push to both repositories, wait for the private build and give me the link." |
+| Get an APK | "Push to both repositories, wait for the build in SkyrimSE-DualScreen-private and give me the link." |
 | Finish a session | "Update docs/modjack-plan.md with what we did, and commit it." |
 | Get Word files | "Make Word files of docs/modjack.md and docs/modjack-plan.md." |
 
@@ -85,7 +85,7 @@ Steps 5 to 8 are described in full in the plan.
 | Claude doesn't know ModJack | The session is on `main`. Switch to `modjack` or start again |
 | The private repository isn't listed | Give the Claude GitHub App access to it, see step 2 of the setup |
 | Claude pushed to a branch of its own and nothing built | Say: "Put this on modjack in both repositories, as AGENTS.md says." |
-| No APK under Artifacts | You're looking at the public fork. Only the private repository has it |
+| No APK under Artifacts | The repository has no `FORK_KEYSTORE` secret, or the build stopped before the upload. Your APK is in `SkyrimSE-DualScreen-private` |
 | Android refuses the update | Don't uninstall. Send the exact message and have the build's fingerprint checked |
 
 ## Sources

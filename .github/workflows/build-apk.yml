@@ -52,7 +52,7 @@ jobs:
           sudo fallocate -l 6G /build.swap && sudo chmod 600 /build.swap && sudo mkswap /build.swap && sudo swapon /build.swap
           nproc; free -m; df -h /
       - name: Build
-        # Lint and the tests run in the public repository, on the same commit.
+        # Lint and the tests run in public repositories only: a private one has limited minutes.
         env:
           SKIP: ${{ github.event.repository.private && '-x :app:lintVitalModernRelease' || '' }}
         run: |
@@ -73,8 +73,8 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "Version: $version"
       - uses: actions/upload-artifact@v4
-        # Anyone signed in to GitHub can download a public repository's artifacts, and the APK has libraries that may not be shared.
-        if: steps.key.outputs.ready == 'true' && github.event.repository.private
+        # Anyone signed in to GitHub can download a public repository's artifacts. GameNative allowed sharing its closed libraries.
+        if: steps.key.outputs.ready == 'true'
         with:
           name: ModJack-${{ env.VERSION }}
           path: app/build/outputs/apk/modern/release/*.apk
