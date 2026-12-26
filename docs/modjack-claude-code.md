@@ -13,7 +13,7 @@ Everything a new session needs is in your fork, on the `modjack` branch. Nothing
 | Status, decisions, problems, next steps, test list | `docs/modjack-plan.md` |
 | How ModJack works, file locations, solving problems | `docs/modjack.md` |
 | Test, build-watch and Word scripts | `tools/modjack/` |
-| APK builds | `22688989/SkyrimSE-DualScreen-private`, which you're making public so its builds are free |
+| APK builds | `22688989/SkyrimSE-DualScreen-private`, public since December 26, 2026 so its builds are free |
 | Signing key | The secret `FORK_KEYSTORE` in both repositories, and the file `FORK_KEYSTORE.txt` you got in this chat |
 
 What doesn't carry over: the chat itself, the photos you sent and the old patch files (v1 to v6). The fork replaces the patches, and what the photos showed is in the plan.

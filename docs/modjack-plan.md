@@ -2,7 +2,7 @@
 
 Where ModJack stands, why it's built this way, and what comes next. Update this page with every change. How to use the app is in the [ModJack reference](modjack.md), and the rules for working on it are in [AGENTS.md](../AGENTS.md). How to set up Claude Code for it is in [Moving ModJack to Claude Code](modjack-claude-code.md).
 
-Last updated December 26, 2026. `modjack` is built on Plus-Cloud's 1.1.0 (`1de35fe`). The owner tested `1.1.0-mj.25-73cb3ac`: with A Dragonborn's Fate on, the bottom screen works, Community Shaders reported 3450 failed shaders and SKSE's log gave a false notice for `msdia140.dll`; in plain Skyrim the bottom screen's map, inventory and the rest still don't work. This commit adds the shader compiler, IGNORE HELPER DLLS and both gear menus sorted by category; its build is the next one to test.
+Last updated December 26, 2026. `modjack` is built on Plus-Cloud's 1.1.0 (`1de35fe`). The owner tested `1.1.0-mj.25-73cb3ac`: with A Dragonborn's Fate on, the bottom screen works, Community Shaders reported 3450 failed shaders and SKSE's log gave a false notice for `msdia140.dll`; in plain Skyrim the bottom screen's map, inventory and the rest still don't work. Commit `090342d` added the shader compiler, IGNORE HELPER DLLS and both gear menus sorted by category; `1.1.0-mj.27-fb8507c` has them and is the next one to test.
 
 ## Goal
 
@@ -12,8 +12,8 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 
 | Part | State |
 |---|---|
-| Public fork, branch `modjack` | Built on Plus-Cloud 1.1.0. Commit `73cb3ac` builds and passes its tests; the commit after it is waiting for its build |
-| APK `1.1.0-mj.25-73cb3ac` | Built and signed with the fork's key. [Download from the private repository](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/51616758289), kept until March 24, 2027 |
+| Public fork, branch `modjack` | Built on Plus-Cloud 1.1.0. Commit `fb8507c` builds and passes its tests |
+| APK `1.1.0-mj.27-fb8507c` | Built and signed with the fork's key. [Download from SkyrimSE-DualScreen-private](https://github.com/22688989/SkyrimSE-DualScreen-private/actions/runs/51871531371), kept until March 26, 2027 |
 | Original app | Plus-Cloud 1.1.0 (December 23, 2026) is the base. How to rebuild on the next release: [Rebuilding ModJack on a new Plus-Cloud release](modjack-rebase.md) |
 | catmona's fork | Its fixes are in, four of them as Plus-Cloud's own versions since 1.1.0. Nothing newer than November 25, 2026 |
 | On the Thor | Unmodded Skyrim reaches the main menu. A Dragonborn's Fate plays with SKSE and the bottom screen works with it (December 25, 2026, mj.25); Community Shaders couldn't build its shaders |
@@ -54,7 +54,7 @@ Play Wabbajack modlists and Nexus collections on an AYN Thor Max inside the Skyr
 | Build a list's game folder from links, without Mod Organizer | Nothing is copied twice and the list's own files stay unchanged |
 | Installed mods on internal storage only | The original app's own test: about 225 seconds to the menu from shared storage, 38 from app storage, with 26 mods |
 | Public fork is the main copy, `SkyrimSE-DualScreen-private` builds the owner's APK | The fork has to stay available for a later merge |
-| APKs as build artifacts on public repositories (December 26, 2026) | The owner's choice. The free GitHub Actions minutes for private repositories ran out, and GitHub's standard machines are free for public ones, so the owner is making `SkyrimSE-DualScreen-private` public. GameNative allowed sharing its closed libraries on December 21, 2026. Releases still wait for the owner's decision (rule 2) |
+| APKs as build artifacts on public repositories (December 26, 2026) | The owner's choice. The free GitHub Actions minutes for private repositories ran out, and GitHub's standard machines are free for public ones, so the owner made `SkyrimSE-DualScreen-private` public. GameNative allowed sharing its closed libraries on December 21, 2026. Releases still wait for the owner's decision (rule 2) |
 | One signing key for every build | Android refuses an update signed with another key, and uninstalling deletes lists |
 | Name: ModJack for Android | Chosen by the owner. DroidJack was dropped because Android spyware has that name |
 | Download folder `modjack_downloads` | The owner's request: no spaces or capitals |
@@ -177,7 +177,7 @@ Fill in the result and date after each one.
 ## Loose ends
 
 - GitHub warns that Node.js 20 and `actions/setup-java@v4` are outdated. The build works, but the action versions will need an update.
-- The account's included GitHub Actions minutes for private repositories are used up (as of December 26, 2026). Until `SkyrimSE-DualScreen-private` is public, its builds don't start.
+- The account's included GitHub Actions minutes for private repositories are used up (as of December 26, 2026). Both repositories are public, so their builds don't need them.
 - `modjack.md` gives the test status in short. This page has the full list.
 - On December 21, 2026 the owner allowed removing the `Claude-Session:` links that four commit messages from December 20 carried. The `modjack` history from `6f05c39` (then `a8393d1`) on was rewritten on both repositories, with the same files. Commit IDs from before that day's rewrite, such as `39c8adc` or `c9794b5`, now have new ones. GitHub can still show the old commits by their ID and on old build pages until it cleans them up itself.
 - On December 24, 2026 `modjack` was rebuilt on Plus-Cloud's 1.1.0, so every fork commit has a new ID. Commit IDs on this page from before that day name the old history.
